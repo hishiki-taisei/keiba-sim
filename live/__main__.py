@@ -316,13 +316,21 @@ def bet(day: dt.date):
     print(f"{day}: {len(ids)} races to bet ({len(done)} already bet)", flush=True)
     races = []
     for rid in ids:
-        html = f.get(f"https://race.netkeiba.com/race/shutuba.html?race_id={rid}", f"live/entries/{rid}",
-                     encoding="utf-8", refresh=True, tries=12, backoff=3)
+        key = f"live/entries/{rid}"
+        try:
+            html = f.get(f"https://race.netkeiba.com/race/shutuba.html?race_id={rid}", key,
+                         encoding="utf-8", refresh=True, tries=12, backoff=3)
+        except RuntimeError:  # 400s for a while: the last fetch of the page, else the next run
+            html = f.get("", key, encoding="utf-8") if f.cached(key) else ""
         race = parse.entries(html or "", rid)
         if not race:
             print(rid, "no entries page", flush=True)
             continue
-        odds, status = win_odds(rid, f)
+        try:
+            odds, status = win_odds(rid, f)
+        except RuntimeError:
+            print(rid, "odds unavailable, left for the next run", flush=True)
+            continue
         horses = [h for h in race["horses"] if not h["scratched"] and (not odds or h["number"] in odds)]
         for h in horses:
             h["odds"] = odds.get(h["number"])
