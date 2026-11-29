@@ -65,6 +65,7 @@ STRATEGIES = {  # key: (group, label)
     "indep_win": ("独自モデル", "本命の単勝"), "indep_place": ("独自モデル", "本命の複勝"),
     "claude_gap_win": ("Claudeの買い方", "独自モデルが市場の3倍評価（単勝）"),
     "claude_gap_win_late": ("Claudeの買い方", "3倍評価・発走15分前に判断（単勝）"),
+    "claude_surge_win_late": ("Claudeの買い方", "朝から急に人気が上がった馬・発走15分前に判断（単勝）"),
     "claude_dirt_place": ("Claudeの買い方", "ダート1番人気＋好材料2つ以上（複勝）"),
     "claude_dirt_win": ("Claudeの買い方", "ダート1番人気＋好材料3つ以上（単勝）"),
 }
@@ -79,6 +80,7 @@ BET_COLS = ["date", "race_id", "venue", "race_no", "post_time", "race_name", "su
             "placed_at", "model", "settled", "finish", "final_odds", "payout"]
 ODDS_SOURCE = {"yoso": "予想オッズ", "middle": "発売中オッズ", "result": "確定オッズ"}
 LATE_LEAD = 15  # minutes before the off for the pre-race decision
+SURGE_RATIO = 0.5  # odds at the decision at most this share of the morning odds (288 live races: 69 bets, 110% +-53)
 GOING_NORM = {"稍": "稍重", "不": "不良"}
 
 
@@ -201,6 +203,9 @@ def race_ids_on(day: dt.date, f: Fetcher) -> list[str]:
         html = f.get(f"https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={day:%Y%m%d}",
                      f"live/list/{day:%Y%m%d}", encoding="utf-8", refresh=True, tries=10, backoff=3) or ""
     except RuntimeError:
+        html = ""
+    if not re.search(r"race_id=\d{12}", html):
+        # 400s, or an answer with no races in it (seen on a race day): the last good list, else a guess
         key = f"live/list/{day:%Y%m%d}"
         cached = f.get("", key, encoding="utf-8") if f.cached(key) else ""
         html = cached if re.search(r"race_id=\d{12}", cached or "") else (guess_race_list(day, f) if dates else "")
@@ -209,26 +214,28 @@ def race_ids_on(day: dt.date, f: Fetcher) -> list[str]:
 
 
 def guess_race_list(day: dt.date, f: Fetcher) -> str:
-    """When the race list keeps answering 400: the meetings of the last race day in the DB, one day on.
-    An entries page links race 1 of every venue that day, so it also catches a meeting that just started."""
+    """When the race list keeps answering 400: the meetings of the last race day in the DB, a few days on
+    (the DB can lag behind). An entries page links race 1 of every venue that day, so it also catches a
+    meeting that just started."""
     import re
     con = sqlite3.connect(LOCAL_DB)
     last = con.execute("SELECT MAX(date) FROM races WHERE date < ?", (day.isoformat(),)).fetchone()[0]
     prefixes = {r[0] for r in con.execute("SELECT DISTINCT substr(race_id, 1, 10) FROM races WHERE date = ?", (last,))}
     con.close()
     for p in sorted(prefixes):
-        rid = f"{p[:8]}{int(p[8:10]) + 1:02d}01"
-        try:
-            html = f.get(f"https://race.netkeiba.com/race/shutuba.html?race_id={rid}", f"live/entries/{rid}",
-                         encoding="utf-8", refresh=True, tries=8, backoff=3) or ""
-        except RuntimeError:
-            continue
-        title = re.search(r"<title>[^<]*?(\d{4})年(\d{1,2})月(\d{1,2})日", html)
-        if not title or dt.date(*map(int, title.groups())) != day:
-            continue
-        firsts = {i for i in re.findall(r"race_id=(\d{12})", html) if i[10:] == "01"}
-        print(f"race list unavailable; guessed meetings from {rid}: {sorted(firsts)}", flush=True)
-        return " ".join(f"race_id={i[:10]}{n:02d}" for i in firsts for n in range(1, 13))
+        for step in (1, 2, 3):
+            rid = f"{p[:8]}{int(p[8:10]) + step:02d}01"
+            try:
+                html = f.get(f"https://race.netkeiba.com/race/shutuba.html?race_id={rid}", f"live/entries/{rid}",
+                             encoding="utf-8", refresh=True, tries=8, backoff=3) or ""
+            except RuntimeError:
+                continue
+            title = re.search(r"<title>[^<]*?(\d{4})年(\d{1,2})月(\d{1,2})日", html)
+            if not title or dt.date(*map(int, title.groups())) != day:
+                continue
+            firsts = {i for i in re.findall(r"race_id=(\d{12})", html) if i[10:] == "01"}
+            print(f"race list unavailable; guessed meetings from {rid}: {sorted(firsts)}", flush=True)
+            return " ".join(f"race_id={i[:10]}{n:02d}" for i in firsts for n in range(1, 13))
     return ""
 
 
@@ -429,9 +436,11 @@ def write_gap_notice(day: dt.date, picks: list[dict], preds: list[dict]):
 
 
 def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
-    """The turf 3x rule decided shortly before each off: for races whose decision time (post - lead)
-    falls within the next ``horizon`` minutes, wait until then, take the odds again and record the
-    picks as claude_gap_win_late. Prints NOTIFY lines for the person who buys them for real."""
+    """Decisions taken shortly before each off: for races whose decision time (post - lead) falls
+    within the next ``horizon`` minutes, wait until then and take the odds again.
+    - turf 3x rule -> claude_gap_win_late
+    - any surface, odds now at most SURGE_RATIO of the morning odds -> claude_surge_win_late
+    Prints NOTIFY lines (3x rule) and SURGE lines for the person who buys them for real."""
     import time
     f = Fetcher(ROOT / "data" / "raw", interval=1.2)
     ids = race_ids_on(day, f)
@@ -449,7 +458,7 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
             print(rid, "entries unavailable", flush=True)
             continue
         race = parse.entries(html or "", rid)
-        if not race or race["surface"] != GAP_SURFACE or not race.get("post_time"):
+        if not race or race["surface"] not in ("芝", "ダ") or not race.get("post_time"):
             continue
         start = dt.datetime.combine(day, dt.time.fromisoformat(race["post_time"].zfill(5)), JST)
         decide = start - dt.timedelta(minutes=lead)
@@ -463,11 +472,30 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         return set(marker.read_text().split()) if marker.exists() else set()
 
     races = [r for r in races if r["race_id"] not in decided()]
-    print(f"{day}: {len(races)} turf races to decide in the next {horizon} min", flush=True)
+    print(f"{day}: {len(races)} races to decide in the next {horizon} min", flush=True)
     if not races:
         return
-    model = load_model(GAP_SURFACE, indep=True)[0]
-    rows = entry_rows(load_runs(LOCAL_DB, surface=GAP_SURFACE), races)
+    # morning odds: what the morning run saw for every runner
+    ppath = OUT / "predictions" / f"{day.isoformat()}.csv"
+    morning = {}
+    if ppath.exists():
+        P = pd.read_csv(ppath, dtype={"race_id": str})
+        morning = {(r, int(n)): float(o) for r, n, o in zip(P["race_id"], P["number"], P["odds_at_bet"]) if o == o and o > 0}
+    turf = [r for r in races if r["surface"] == GAP_SURFACE]
+    model = load_model(GAP_SURFACE, indep=True)[0] if turf else None
+    rows = entry_rows(load_runs(LOCAL_DB, surface=GAP_SURFACE), turf) if turf else pd.DataFrame()
+
+    def record(race, h, strategy, source, p_model, p_market, stamp):
+        rid = race["race_id"]
+        return {"date": day.isoformat(), "race_id": rid, "venue": parse.VENUES[rid[4:6]],
+                "race_no": int(rid[-2:]), "post_time": race["post_time"],
+                "race_name": race["title"].replace(" 出馬表", ""), "surface": race["surface"],
+                "distance": race["distance"], "strategy": strategy, "bet_type": "単勝",
+                "number": int(h["number"]), "horse_name": h["horse_name"], "stake": STAKE,
+                "p_model": p_model, "p_market": p_market, "odds_at_bet": h["odds"], "odds_source": source,
+                "placed_at": stamp.isoformat(timespec="seconds"), "model": "indep" if p_model is not None else "",
+                "settled": False, "finish": None, "final_odds": None, "payout": None}
+
     for race in sorted(races, key=lambda r: r["decide"]):
         wait = (race["decide"] - now_jst()).total_seconds()
         if wait > 0:
@@ -483,31 +511,35 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         except RuntimeError:
             print(rid, "odds unavailable, skipped", flush=True)
             continue
-        d = rows[(rows["race_id"] == rid) & rows["number"].isin(list(odds))].copy()
-        if d.empty:
-            continue
-        d["odds"] = d["number"].map(odds)
-        d["p_market"] = evaluate.market_probs(d)
-        d["p_indep"] = model.predict(d)
-        s_inv = float((1.0 / d["odds"]).sum())
         stamp = now_jst()
+        src = f"発走{lead}分前オッズ"
+        head = (f"{race['post_time']} {parse.VENUES[rid[4:6]]}{int(rid[-2:])}R "
+                f"{race['title'].replace(' 出馬表', '')} {race['surface']}{race['distance']}")
         new = []
-        for _, h in d.iterrows():
-            if h["p_indep"] >= GAP_RATIO * h["p_market"] and h["odds"] < GAP_MAX_ODDS:
-                new.append({"date": day.isoformat(), "race_id": rid, "venue": parse.VENUES[rid[4:6]],
-                            "race_no": int(rid[-2:]), "post_time": race["post_time"],
-                            "race_name": race["title"].replace(" 出馬表", ""), "surface": GAP_SURFACE,
-                            "distance": race["distance"], "strategy": "claude_gap_win_late", "bet_type": "単勝",
-                            "number": int(h["number"]), "horse_name": h["horse_name"], "stake": STAKE,
-                            "p_model": round(float(h["p_indep"]), 4), "p_market": round(float(h["p_market"]), 4),
-                            "odds_at_bet": h["odds"], "odds_source": f"発走{lead}分前オッズ",
-                            "placed_at": stamp.isoformat(timespec="seconds"), "model": "indep",
-                            "settled": False, "finish": None, "final_odds": None, "payout": None})
-                lo = GAP_RATIO / (h["p_indep"] * s_inv)
-                print(f"NOTIFY {race['post_time']} {parse.VENUES[rid[4:6]]}{int(rid[-2:])}R "
-                      f"{race['title'].replace(' 出馬表', '')} 芝{race['distance']} | {int(h['number'])} {h['horse_name']} | "
-                      f"{h['odds']:.1f}倍 | 独自{h['p_indep']:.1%} 市場{h['p_market']:.1%} 差{h['p_indep'] / h['p_market']:.1f}倍 | "
-                      f"条件内 {lo:.1f}〜{GAP_MAX_ODDS:.0f}倍", flush=True)
+        s_all = sum(1.0 / o for o in odds.values() if o and o > 0)
+        names = {int(h["number"]): h["horse_name"] for h in race["horses"]}
+        for num, o in odds.items():
+            m0 = morning.get((rid, int(num)))
+            if not (o and o > 0 and m0) or o > SURGE_RATIO * m0 or int(num) not in names:
+                continue
+            h = {"number": int(num), "horse_name": names[int(num)], "odds": o}
+            new.append(record(race, h, "claude_surge_win_late", src, None, round(1 / o / s_all, 4), stamp))
+            print(f"SURGE {head} | {int(num)} {names[int(num)]} | 朝{m0:.1f}倍→今{o:.1f}倍（{o / m0:.0%}）", flush=True)
+        if race["surface"] == GAP_SURFACE:
+            d = rows[(rows["race_id"] == rid) & rows["number"].isin(list(odds))].copy()
+            if not d.empty:
+                d["odds"] = d["number"].map(odds)
+                d["p_market"] = evaluate.market_probs(d)
+                d["p_indep"] = model.predict(d)
+                s_inv = float((1.0 / d["odds"]).sum())
+                for _, h in d.iterrows():
+                    if h["p_indep"] >= GAP_RATIO * h["p_market"] and h["odds"] < GAP_MAX_ODDS:
+                        new.append(record(race, h, "claude_gap_win_late", src, round(float(h["p_indep"]), 4),
+                                          round(float(h["p_market"]), 4), stamp))
+                        lo = GAP_RATIO / (h["p_indep"] * s_inv)
+                        print(f"NOTIFY {head} | {int(h['number'])} {h['horse_name']} | "
+                              f"{h['odds']:.1f}倍 | 独自{h['p_indep']:.1%} 市場{h['p_market']:.1%} 差{h['p_indep'] / h['p_market']:.1f}倍 | "
+                              f"条件内 {lo:.1f}〜{GAP_MAX_ODDS:.0f}倍", flush=True)
         if new:
             write_bets(pd.concat([read_bets(), pd.DataFrame(new)], ignore_index=True))
         print(f"{rid} decided at {stamp:%H:%M}: {len(new)} picks", flush=True)
