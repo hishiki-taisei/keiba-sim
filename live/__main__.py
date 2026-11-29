@@ -485,10 +485,12 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         return
     # morning odds: what the morning run saw for every runner
     ppath = OUT / "predictions" / f"{day.isoformat()}.csv"
-    morning = {}
-    if ppath.exists():
+
+    def morning_odds() -> dict:  # read at each decision: the morning run may still be writing it
+        if not ppath.exists():
+            return {}
         P = pd.read_csv(ppath, dtype={"race_id": str})
-        morning = {(r, int(n)): float(o) for r, n, o in zip(P["race_id"], P["number"], P["odds_at_bet"]) if o == o and o > 0}
+        return {(r, int(n)): float(o) for r, n, o in zip(P["race_id"], P["number"], P["odds_at_bet"]) if o == o and o > 0}
     turf = [r for r in races if r["surface"] == GAP_SURFACE]
     model = load_model(GAP_SURFACE, indep=True)[0] if turf else None
     rows = entry_rows(load_runs(LOCAL_DB, surface=GAP_SURFACE), turf) if turf else pd.DataFrame()
@@ -524,6 +526,7 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         head = (f"{race['post_time']} {parse.VENUES[rid[4:6]]}{int(rid[-2:])}R "
                 f"{race['title'].replace(' 出馬表', '')} {race['surface']}{race['distance']}")
         new = []
+        morning = morning_odds()
         s_all = sum(1.0 / o for o in odds.values() if o and o > 0)
         names = {int(h["number"]): h["horse_name"] for h in race["horses"]}
         for num, o in odds.items():
