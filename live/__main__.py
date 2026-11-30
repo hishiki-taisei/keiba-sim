@@ -514,6 +514,10 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         if rid in decided():  # another run got there first
             continue
         marker.parent.mkdir(parents=True, exist_ok=True)
+        try:  # runs started an hour apart can wait on the same race; only one may decide it
+            os.close(os.open(marker.parent / f".{day.isoformat()}_{rid}.lock", os.O_CREAT | os.O_EXCL))
+        except FileExistsError:
+            continue
         with open(marker, "a") as fh:
             fh.write(rid + "\n")
         try:
