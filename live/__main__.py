@@ -411,7 +411,7 @@ def bet(day: dt.date):
             p = pd.concat([pd.read_csv(path, dtype={"race_id": str}), p]).drop_duplicates(["race_id", "number"], keep="last")
         p.to_csv(path, index=False)
     if new:
-        write_bets(pd.concat([existing, pd.DataFrame(new)], ignore_index=True))
+        write_bets(pd.concat([read_bets(), pd.DataFrame(new)], ignore_index=True))  # re-read: a pre-race run may have added picks meanwhile
     write_gap_notice(day, [b for b in new if b["strategy"] == "claude_gap_win"], preds)
     n_races = len({b["race_id"] for b in new})
     print(f"placed {len(new)} paper bets on {n_races} races ({sum(b['stake'] for b in new)} yen)")
