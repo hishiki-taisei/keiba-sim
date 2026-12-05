@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
+import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -44,6 +45,7 @@ from model.gbdt import GBDT  # noqa: E402
 from scraper import __main__ as scraper_cli  # noqa: E402
 from scraper import parse  # noqa: E402
 from scraper.fetch import Fetcher  # noqa: E402
+from live.jra import JRAOdds  # noqa: E402
 
 JST = ZoneInfo("Asia/Tokyo")
 SHARED = Path(os.environ.get("KEIBA_SHARED", "/mnt/project-files/keiba-sim"))
@@ -78,7 +80,8 @@ DIRT_FACTS = {"last_field_y5": (0.8, ">="), "gate_rel": (0.8, ">="), "dist_chang
 BET_COLS = ["date", "race_id", "venue", "race_no", "post_time", "race_name", "surface", "distance",
             "strategy", "bet_type", "number", "horse_name", "stake", "p_model", "p_market", "odds_at_bet", "odds_source",
             "placed_at", "model", "settled", "finish", "final_odds", "payout"]
-ODDS_SOURCE = {"yoso": "予想オッズ", "middle": "発売中オッズ", "result": "確定オッズ"}
+ODDS_SOURCE = {"yoso": "予想オッズ", "middle": "発売中オッズ", "result": "確定オッズ", "jra": "発売中オッズ（JRA公式）"}
+INTERVAL = 2.0  # seconds between requests to netkeiba
 LATE_LEAD = 15  # minutes before the off for the pre-race decision
 SURGE_RATIO = 0.5  # odds at the decision at most this share of the morning odds (288 live races: 69 bets, 110% +-53)
 GOING_NORM = {"稍": "稍重", "不": "不良"}
@@ -208,7 +211,17 @@ def race_ids_on(day: dt.date, f: Fetcher) -> list[str]:
         # 400s, or an answer with no races in it (seen on a race day): the last good list, else a guess
         key = f"live/list/{day:%Y%m%d}"
         cached = f.get("", key, encoding="utf-8") if f.cached(key) else ""
-        html = cached if re.search(r"race_id=\d{12}", cached or "") else (guess_race_list(day, f) if dates else "")
+        if re.search(r"race_id=\d{12}", cached or ""):
+            html = cached
+        else:  # JRA's own odds top lists the day's meetings; netkeiba's entries pages as the last resort
+            try:
+                html = " ".join(f"race_id={i}" for i in JRAOdds.shared().race_ids(day))
+            except requests.RequestException:
+                html = ""
+            if html:
+                print(f"{day}: race list from JRA's odds pages", flush=True)
+            elif dates:
+                html = guess_race_list(day, f)
     ids = sorted(set(re.findall(r"race_id=(\d{12})", html)))
     ids = [i for i in ids if i[4:6] in parse.VENUES and i[:4] == f"{day:%Y}"]
     if not ids and f"{day:%Y%m%d}" in dates:
@@ -243,8 +256,30 @@ def guess_race_list(day: dt.date, f: Fetcher) -> str:
     return ""
 
 
-def win_odds(race_id: str, f: Fetcher) -> tuple[dict, str]:
-    """Win odds by horse number, and where they come from (netkeiba's forecast before sales open)."""
+def win_odds(race_id: str, f: Fetcher, day: dt.date | None = None) -> tuple[dict, str]:
+    """Win odds by horse number, and where they come from (netkeiba's forecast before sales open).
+    When netkeiba refuses us (RuntimeError) or has none, JRA's own odds pages for ``day``; raises
+    RuntimeError when neither answers."""
+    try:
+        odds, status = netkeiba_win_odds(race_id, f)
+    except RuntimeError:
+        odds, status = {}, "refused"
+    if odds or day is None:
+        if status == "refused":
+            raise RuntimeError(f"no odds for {race_id}")
+        return odds, status
+    try:
+        jra = JRAOdds.shared().win_odds(race_id, day)
+    except requests.RequestException:
+        jra = {}
+    if jra:
+        return jra, "jra"
+    if status == "refused":
+        raise RuntimeError(f"no odds for {race_id}")
+    return odds, status
+
+
+def netkeiba_win_odds(race_id: str, f: Fetcher) -> tuple[dict, str]:
     txt = f.get(f"https://race.netkeiba.com/api/api_get_jra_odds.html?race_id={race_id}&type=1&action=init",
                 f"live/odds/{race_id}", encoding="utf-8", refresh=True, tries=12, backoff=3) or "{}"
     try:
@@ -309,7 +344,7 @@ def write_bets(b: pd.DataFrame):
 
 
 def bet(day: dt.date):
-    f = Fetcher(ROOT / "data" / "raw", interval=1.2)
+    f = Fetcher(ROOT / "data" / "raw", interval=INTERVAL)
     ids = race_ids_on(day, f)
     if not ids:
         print(f"{day}: JRAの開催なし")
@@ -331,7 +366,7 @@ def bet(day: dt.date):
             print(rid, "no entries page", flush=True)
             continue
         try:
-            odds, status = win_odds(rid, f)
+            odds, status = win_odds(rid, f, day)
         except RuntimeError:
             print(rid, "odds unavailable, left for the next run", flush=True)
             continue
@@ -454,7 +489,7 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
     - any surface, odds now at most SURGE_RATIO of the morning odds -> claude_surge_win_late
     Prints NOTIFY lines (3x rule) and SURGE lines for the person who buys them for real."""
     import time
-    f = Fetcher(ROOT / "data" / "raw", interval=1.2)
+    f = Fetcher(ROOT / "data" / "raw", interval=INTERVAL)
     ids = race_ids_on(day, f)
     if not ids:
         print(f"{day}: JRAの開催なし", flush=True)
@@ -525,7 +560,7 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         with open(marker, "a") as fh:
             fh.write(rid + "\n")
         try:
-            odds, status = win_odds(rid, f)
+            odds, status = win_odds(rid, f, day)
         except RuntimeError:
             print(rid, "odds unavailable, skipped", flush=True)
             continue
@@ -578,7 +613,7 @@ def results_for(ids: list[str], fetch: bool = True) -> tuple[pd.DataFrame, pd.Da
         columns=["kind", "race_id", "number", "finish", "finish_raw", "odds", "bet_type", "combo", "payout"])
     todo = [i for i in ids if i not in set(res["race_id"]) and i not in set(web["race_id"])]
     if fetch and todo:
-        f = Fetcher(ROOT / "data" / "raw", interval=1.2)
+        f = Fetcher(ROOT / "data" / "raw", interval=INTERVAL)
         new = []
         failed = 0
         for rid in todo:

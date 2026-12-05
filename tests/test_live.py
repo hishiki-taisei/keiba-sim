@@ -22,6 +22,30 @@ class EntriesTest(unittest.TestCase):
         self.assertEqual([h["number"] for h in r["horses"]], list(range(1, 14)))
 
 
+class JRAOddsTest(unittest.TestCase):
+    def test_win_odds_page(self):
+        from live.jra import parse_win_odds
+        odds = parse_win_odds((FIX / "jra_win_odds.html").read_text(encoding="utf-8"))  # trimmed to the table
+        self.assertEqual(len(odds), 18)
+        # favourites' odds sit inside <strong>
+        self.assertEqual((odds[1], odds[9], odds[10], odds[15]), (205.6, 8.8, 88.4, 2.4))
+
+
+class FetcherRefusalTest(unittest.TestCase):
+    def test_pauses_host_after_refusals(self):
+        from unittest import mock
+        from scraper import fetch
+        f = fetch.Fetcher(Path(tempfile.mkdtemp()), interval=0)
+        refused = mock.Mock(status_code=403)
+        with mock.patch.object(f.session, "get", return_value=refused) as get, mock.patch("time.sleep"):
+            with self.assertRaises(RuntimeError):
+                f.get("https://race.netkeiba.com/a", "a", tries=12, backoff=3)
+            self.assertEqual(get.call_count, 2)  # one retry, not twelve
+            with self.assertRaises(RuntimeError):
+                f.get("https://race.netkeiba.com/b", "b", tries=12)
+            self.assertEqual(get.call_count, 2)  # the host is left alone during the pause
+
+
 class ResultPageTest(unittest.TestCase):
     def test_result_page(self):
         html = (FIX / "result_202605040711.html").read_text(encoding="utf-8")  # trimmed to the tables

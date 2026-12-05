@@ -5,10 +5,12 @@ import re
 import random
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 import requests
 
 UA = "Mozilla/5.0 (keiba-sim research scraper; low rate)"
+BLOCK_PAUSE = 600  # seconds to leave a host alone after it refuses us twice
 
 
 class Fetcher:
@@ -26,6 +28,7 @@ class Fetcher:
         self.session.headers["User-Agent"] = UA
         self._last = 0.0
         self.hits = 0
+        self.blocked_until: dict[str, float] = {}  # host -> monotonic time the site refused us until
 
     def _wait(self):
         dt = time.monotonic() - self._last
@@ -43,6 +46,11 @@ class Fetcher:
         path = self.cache_dir / f"{key}.html.gz"
         if path.exists() and not refresh:
             return _decode(gzip.decompress(path.read_bytes()), encoding)
+        host = urlparse(url).netloc
+        if time.monotonic() < self.blocked_until.get(host, 0):
+            # The site refused us a moment ago: don't knock again until the pause is over
+            raise RuntimeError(f"giving up on {url} (site refusing requests)")
+        refusals = 0
         for attempt in range(tries):
             self._wait()
             try:
@@ -53,10 +61,19 @@ class Fetcher:
             self.hits += 1
             if r.status_code == 404:
                 return None
-            if r.status_code in (400, 403, 429) or r.status_code >= 500:
+            if r.status_code in (400, 403, 429):
+                # The site refusing automated requests (netkeiba answers 400, or 403 from CloudFront).
+                # Retrying quickly only prolongs it: one more try after a pause, then leave the host
+                # alone for BLOCK_PAUSE seconds so callers fall back to cached pages or other sources.
+                refusals += 1
+                if refusals >= 2 or attempt + 1 == tries:
+                    self.blocked_until[host] = time.monotonic() + BLOCK_PAUSE
+                    break
+                time.sleep(max(backoff, 20))
+                continue
+            if r.status_code >= 500:
                 if attempt + 1 == tries:
                     break
-                # Back off hard: the site is asking us to slow down (it also answers 400 at times).
                 time.sleep(backoff * (attempt + 1))
                 continue
             r.raise_for_status()
