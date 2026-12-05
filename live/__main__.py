@@ -256,6 +256,18 @@ def guess_race_list(day: dt.date, f: Fetcher) -> str:
     return ""
 
 
+def jra_entries(race_id: str, day: dt.date) -> dict | None:
+    """netkeiba's entries page refused or missing: JRA's own (same horse and jockey ids)."""
+    try:
+        race = JRAOdds.shared().entries(race_id, day)
+    except requests.RequestException:
+        return None
+    if race and race["horses"]:
+        print(race_id, "entries from JRA", flush=True)
+        return race
+    return None
+
+
 def win_odds(race_id: str, f: Fetcher, day: dt.date | None = None) -> tuple[dict, str]:
     """Win odds by horse number, and where they come from (netkeiba's forecast before sales open).
     When netkeiba refuses us (RuntimeError) or has none, JRA's own odds pages for ``day``; raises
@@ -361,7 +373,7 @@ def bet(day: dt.date):
                          encoding="utf-8", refresh=True, tries=12, backoff=3)
         except RuntimeError:  # 400s for a while: the last fetch of the page, else the next run
             html = f.get("", key, encoding="utf-8") if f.cached(key) else ""
-        race = parse.entries(html or "", rid)
+        race = parse.entries(html or "", rid) or jra_entries(rid, day)
         if not race:
             print(rid, "no entries page", flush=True)
             continue
@@ -501,10 +513,9 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         try:
             html = f.get(f"https://race.netkeiba.com/race/shutuba.html?race_id={rid}", key,
                          encoding="utf-8", refresh=not f.cached(key), tries=12, backoff=3)
-        except RuntimeError:
-            print(rid, "entries unavailable", flush=True)
-            continue
-        race = parse.entries(html or "", rid)
+        except RuntimeError:  # refused: the cached page if any, else JRA's entries below
+            html = f.get("", key, encoding="utf-8") if f.cached(key) else ""
+        race = parse.entries(html or "", rid) or jra_entries(rid, day)
         if not race or race["surface"] not in ("芝", "ダ") or not race.get("post_time"):
             continue
         start = dt.datetime.combine(day, dt.time.fromisoformat(race["post_time"].zfill(5)), JST)

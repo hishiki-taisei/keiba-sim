@@ -31,6 +31,21 @@ class JRAOddsTest(unittest.TestCase):
         self.assertEqual((odds[1], odds[9], odds[10], odds[15]), (205.6, 8.8, 88.4, 2.4))
 
 
+class JRAEntriesTest(unittest.TestCase):
+    def test_entries_page(self):
+        from live.jra import parse_entries
+        r = parse_entries((FIX / "jra_entries_202607040201.html").read_text(encoding="utf-8"), "202607040201")
+        self.assertEqual((r["date"], r["surface"], r["distance"], r["post_time"], r["going"]),
+                         ("2026-12-06", "ダ", 1800, "10:00", "稍重"))
+        self.assertIn("未勝利", r["class_text"])
+        h = r["horses"]
+        self.assertEqual(len(h), 11)
+        # JRA's registration number and jockey code are netkeiba's ids
+        self.assertEqual((h[0]["horse_id"], h[0]["number"], h[0]["frame"], h[0]["jockey_id"], h[0]["weight_carried"]),
+                         ("2024103008", 1, 1, "01129", 56.0))
+        self.assertEqual([x["frame"] for x in h], [1, 2, 3, 4, 5, 6, 6, 7, 7, 8, 8])
+
+
 class FetcherRefusalTest(unittest.TestCase):
     def test_pauses_host_after_refusals(self):
         from unittest import mock

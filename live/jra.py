@@ -16,6 +16,8 @@ import requests
 
 URL = "https://www.jra.go.jp/JRADB/accessO.html"
 TOP = "pw15oli00/6D"
+URL_D = "https://www.jra.go.jp/JRADB/accessD.html"  # entries (出馬表)
+TOP_D = "pw01dli00/F3"
 INTERVAL = 2.0
 
 
@@ -35,14 +37,14 @@ class JRAOdds:
         self._last = 0.0
         self._pages: dict[str, str] = {}  # meeting pages and the top page, kept for the run
 
-    def _post(self, cname: str, keep: bool = False) -> str:
+    def _post(self, cname: str, keep: bool = False, url: str = URL) -> str:
         if keep and cname in self._pages:
             return self._pages[cname]
         pause = INTERVAL + random.uniform(0, 0.5) - (time.monotonic() - self._last)
         if pause > 0:
             time.sleep(pause)
         self._last = time.monotonic()
-        r = self.session.post(URL, data={"cname": cname}, timeout=20)
+        r = self.session.post(url, data={"cname": cname}, timeout=20)
         r.raise_for_status()
         html = r.content.decode("cp932", "replace")
         if keep:
@@ -79,6 +81,79 @@ class JRAOdds:
             if not tok:
                 return {}
         return parse_win_odds(self._post(tok.group(0)))
+
+
+    def entries(self, race_id: str, day: dt.date) -> dict | None:
+        """The race and its runners from JRA's entries page, in the shape of scraper.parse.entries.
+        JRA's horse registration numbers and jockey codes are the ids netkeiba uses."""
+        year, venue, kai, nday, rno = race_id[:4], race_id[4:6], race_id[6:8], race_id[8:10], race_id[10:12]
+        top = self._post(TOP_D, keep=True, url=URL_D)
+        meeting = re.search(rf"pw01drl\d\d{venue}{year}{kai}{nday}{day:%Y%m%d}/[0-9A-F]{{2}}", top)
+        if not meeting:
+            return None
+        page = self._post(meeting.group(0), keep=True, url=URL_D)
+        tok = re.search(rf"pw01dde\d\d{venue}{year}{kai}{nday}{rno}{day:%Y%m%d}/[0-9A-F]{{2}}", page)
+        if not tok:
+            return None
+        return parse_entries(self._post(tok.group(0), url=URL_D), race_id)
+
+
+def _text(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+
+
+def parse_entries(html: str, race_id: str) -> dict | None:
+    """JRA entries page (出馬表) -> the dict scraper.parse.entries returns for netkeiba's."""
+    head = html[html.find('<div class="race_header"'):html.find('<tbody')]
+    if not head:
+        return None
+
+    def cell(cls):
+        m = re.search(rf'class="[^"]*\b{cls}\b[^"]*">(.*?)</div>', head, re.S)
+        return _text(m.group(1)) if m else ""
+
+    date = re.search(r"(\d{4})年(\d{1,2})月(\d{1,2})日", head)
+    post = re.search(r"発走時刻：\s*<strong>(\d{1,2})時(\d{2})分", head)
+    course = re.search(r"コース：</span>([\d,]+)<span class=\"unit\">メートル</span><span class=\"detail\">（([^・）]+)", head)
+    surface = {"芝": "芝", "ダート": "ダ", "障害": "障"}.get(course.group(2)[:2] if course else "", None)
+    if course and course.group(2).startswith("ダート"):
+        surface = "ダ"
+    going = re.search(r'<li class="(?:turf|durt)">.*?<span class="txt">([^<]+)</span>', head, re.S)
+    name_m = re.search(r'<span class="race_name">(.*?)</span>', head, re.S)
+    name = _text(name_m.group(1)) if name_m else ""
+    grade = re.search(r'alt="(G[1-3]|GI{1,3}|L|リステッド|OP)', head[head.find('race_title'):])
+    grade = {"GI": "G1", "GII": "G2", "GIII": "G3", "リステッド": "L"}.get(grade.group(1), grade.group(1)) if grade else None
+    class_text = " ".join(x for x in (cell("class"), cell("rule"), cell("weight")) if x)
+    horses, frame = [], None
+    body = html[html.find("<tbody"):]
+    for row in body.split('<td class="num">')[1:]:
+        before = body[:body.find(row)][-400:]
+        w = re.search(r'alt="枠(\d)', before)
+        frame = int(w.group(1)) if w else frame
+        num = re.match(r"(\d+)</td>", row)
+        hid = re.search(r"pw01dud\d\d(\d{10})/", row)
+        hname = re.search(r'<div class="name"><a[^>]*>([^<]+)</a>', row)
+        jock = re.search(r"pw04kmk\d(\d{5})/[0-9A-F]{2}'\);\">([^<]+)</a>", row)
+        sexage = re.search(r'<p class="age">([牡牝セ])(\d+)', row)
+        wt = re.search(r'<p class="weight">\s*([\d.]+)', row)
+        if not hid or not hname:
+            continue
+        horses.append({
+            "horse_id": hid.group(1), "horse_name": hname.group(1).strip(),
+            "sex": sexage.group(1) if sexage else None, "age": int(sexage.group(2)) if sexage else None,
+            "weight_carried": float(wt.group(1)) if wt else None,
+            "frame": frame, "number": int(num.group(1)) if num else None,
+            "jockey_id": jock.group(1) if jock else None,
+            "jockey_name": jock.group(2).replace(" ", "").replace("\u3000", "") if jock else None,
+            "odds": None,
+            "scratched": bool(re.search(r"取消|除外|競走除外", row[:row.find('<td class="past')] if '<td class="past' in row else row)),
+        })
+    return {"race_id": race_id, "title": f"{name} 出馬表",
+            "date": f"{date.group(1)}-{int(date.group(2)):02d}-{int(date.group(3)):02d}" if date else None,
+            "surface": surface, "distance": int(course.group(1).replace(",", "")) if course else None,
+            "going": going.group(1).strip() if going else None,
+            "post_time": f"{int(post.group(1)):02d}:{post.group(2)}" if post else None,
+            "class_text": class_text, "grade": grade, "horses": horses}
 
 
 def parse_win_odds(html: str) -> dict[int, float]:
