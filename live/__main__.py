@@ -210,7 +210,11 @@ def race_ids_on(day: dt.date, f: Fetcher) -> list[str]:
         cached = f.get("", key, encoding="utf-8") if f.cached(key) else ""
         html = cached if re.search(r"race_id=\d{12}", cached or "") else (guess_race_list(day, f) if dates else "")
     ids = sorted(set(re.findall(r"race_id=(\d{12})", html)))
-    return [i for i in ids if i[4:6] in parse.VENUES and i[:4] == f"{day:%Y}"]
+    ids = [i for i in ids if i[4:6] in parse.VENUES and i[:4] == f"{day:%Y}"]
+    if not ids and f"{day:%Y%m%d}" in dates:
+        # A race day by the calendar, but every page refused us: say so instead of "no racing"
+        print(f"{day}: race list refused by the site although the calendar lists racing; try again later", flush=True)
+    return ids
 
 
 def guess_race_list(day: dt.date, f: Fetcher) -> str:
