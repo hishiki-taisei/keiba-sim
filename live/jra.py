@@ -18,6 +18,8 @@ URL = "https://www.jra.go.jp/JRADB/accessO.html"
 TOP = "pw15oli00/6D"
 URL_D = "https://www.jra.go.jp/JRADB/accessD.html"  # entries (出馬表)
 TOP_D = "pw01dli00/F3"
+URL_S = "https://www.jra.go.jp/JRADB/accessS.html"  # results (レース結果)
+TOP_S = "pw01sli00/AF"
 INTERVAL = 2.0
 
 
@@ -96,6 +98,53 @@ class JRAOdds:
         if not tok:
             return None
         return parse_entries(self._post(tok.group(0), url=URL_D), race_id)
+
+    def results(self, race_id: str, day: dt.date) -> dict | None:
+        """Finishing order, final win odds and win/place payouts, in the shape of
+    scraper.parse.result_page; None until JRA posts the result."""
+        year, venue, kai, nday, rno = race_id[:4], race_id[4:6], race_id[6:8], race_id[8:10], race_id[10:12]
+        top = self._post(TOP_S, keep=True, url=URL_S)
+        meeting = re.search(rf"pw01srl\d\d{venue}{year}{kai}{nday}{day:%Y%m%d}/[0-9A-F]{{2}}", top)
+        if not meeting:
+            return None
+        page = self._post(meeting.group(0), keep=True, url=URL_S)
+        tok = re.search(rf"pw01sde\d\d{venue}{year}{kai}{nday}{rno}{day:%Y%m%d}/[0-9A-F]{{2}}", page)
+        if not tok:
+            self._pages.pop(meeting.group(0), None)  # read before this race was run: once more
+            page = self._post(meeting.group(0), keep=True, url=URL_S)
+            tok = re.search(rf"pw01sde\d\d{venue}{year}{kai}{nday}{rno}{day:%Y%m%d}/[0-9A-F]{{2}}", page)
+            if not tok:
+                return None
+        d = parse_result(self._post(tok.group(0), url=URL_S), race_id)
+        if d:
+            odds = self.win_odds(race_id, day)  # final odds once the race is run
+            for r in d["results"]:
+                r["odds"] = odds.get(r["number"])
+        return d
+
+
+def parse_result(html: str, race_id: str) -> dict | None:
+    """JRA result page -> {"results": [...], "payouts": [...]} without odds (they are on the odds page)."""
+    body = html[html.find("<tbody"):html.find("</tbody>")] if "<tbody" in html else ""
+    results = []
+    for row in body.split("<tr")[1:]:
+        place = re.search(r'<td class="place">\s*([^<]*?)\s*</td>', row)
+        num = re.search(r'<td class="num">\s*(\d+)', row)
+        if not place or not num:
+            continue
+        p = place.group(1)
+        fr = p[:1] if p[:1] in ("取", "除", "中", "失") else p  # 取消 -> 取, as in the DB
+        results.append({"race_id": race_id, "number": int(num.group(1)), "finish_raw": fr,
+                        "finish": int(p) if p.isdigit() else None, "odds": None})
+    payouts = []
+    refund = html[html.find('class="refund_area'):]
+    for cls, kind in (("win", "単勝"), ("place", "複勝")):
+        block = re.search(rf'<li class="{cls}">(.*?)</li>', refund, re.S)
+        if not block:
+            continue
+        for n, y in re.findall(r'<div class="num">(\d+)</div>\s*<div class="yen">([\d,]+)', block.group(1)):
+            payouts.append({"race_id": race_id, "bet_type": kind, "combo": n, "payout": int(y.replace(",", ""))})
+    return {"results": results, "payouts": payouts} if results and payouts else None
 
 
 def _text(html: str) -> str:

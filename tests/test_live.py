@@ -46,6 +46,16 @@ class JRAEntriesTest(unittest.TestCase):
         self.assertEqual([x["frame"] for x in h], [1, 2, 3, 4, 5, 6, 6, 7, 7, 8, 8])
 
 
+class JRAResultTest(unittest.TestCase):
+    def test_result_page(self):
+        from live.jra import parse_result
+        d = parse_result((FIX / "jra_result_202607040201.html").read_text(encoding="utf-8"), "202607040201")
+        self.assertEqual(len(d["results"]), 11)
+        self.assertEqual((d["results"][0]["number"], d["results"][0]["finish"]), (6, 1))
+        pay = {(p["bet_type"], p["combo"]): p["payout"] for p in d["payouts"]}
+        self.assertEqual(pay, {("単勝", "6"): 1330, ("複勝", "6"): 670, ("複勝", "5"): 610, ("複勝", "3"): 480})
+
+
 class FetcherRefusalTest(unittest.TestCase):
     def test_pauses_host_after_refusals(self):
         from unittest import mock

@@ -610,7 +610,7 @@ def prerace(day: dt.date, horizon: int = 75, lead: int = LATE_LEAD):
         print(f"{rid} decided at {stamp:%H:%M}: {len(new)} picks", flush=True)
 
 
-def results_for(ids: list[str], fetch: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
+def results_for(ids: list[str], fetch: bool = True, dates: dict | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Results and win/place payouts for these races: from the DB, else from race.netkeiba.com's
     result page (up the same evening; db.netkeiba.com can lag by days). Web results are kept
     in WEB_RESULTS so reports can use them too."""
@@ -645,10 +645,27 @@ def results_for(ids: list[str], fetch: bool = True) -> tuple[pd.DataFrame, pd.Da
             d = parse.result_page(html or "", rid)
             if d and d["payouts"]:
                 new += [dict(r, kind="result") for r in d["results"]] + [dict(p, kind="payout") for p in d["payouts"]]
+        got = {r["race_id"] for r in new}
+        print(f"read {len(got)} results from race.netkeiba.com", flush=True)
+        # netkeiba refused the rest: JRA's own result pages for races of the last few days
+        jra = []
+        for rid in todo:
+            day = dt.date.fromisoformat(dates[rid]) if dates and rid in dates else None
+            if rid in got or day is None or (now_jst().date() - day).days > 6:
+                continue
+            try:
+                d = JRAOdds.shared().results(rid, day)
+            except requests.RequestException as e:
+                print(rid, "JRA result unavailable:", e, flush=True)
+                continue
+            if d:
+                jra += [dict(r, kind="result") for r in d["results"]] + [dict(p, kind="payout") for p in d["payouts"]]
+        if jra:
+            print(f"read {len({r['race_id'] for r in jra})} results from JRA", flush=True)
+        new += jra
         if new:
             web = pd.concat([web, pd.DataFrame(new)], ignore_index=True)
             web.to_csv(WEB_RESULTS, index=False)
-        print(f"read {len({r['race_id'] for r in new})} results from race.netkeiba.com", flush=True)
     web = web[web["race_id"].isin(ids) & ~web["race_id"].isin(set(res["race_id"]))]
     w_res = web[web["kind"] == "result"][res.columns]
     w_pay = web[web["kind"] == "payout"][pay.columns]
@@ -668,7 +685,7 @@ def settle():
         print("no open bets")
         return b
     ids = sorted(open_["race_id"].unique())
-    res, pay = results_for(ids)
+    res, pay = results_for(ids, dates=dict(zip(open_["race_id"], open_["date"])))
     pay["combo"] = pay["combo"].astype(str)
     con = sqlite3.connect(LOCAL_DB)
     q = ",".join("?" * len(ids))
