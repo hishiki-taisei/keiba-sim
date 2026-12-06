@@ -130,17 +130,17 @@ def parse_entries(html: str, race_id: str) -> dict | None:
         before = body[:body.find(row)][-400:]
         w = re.search(r'alt="枠(\d)', before)
         frame = int(w.group(1)) if w else frame
-        num = re.match(r"(\d+)</td>", row)
+        num = re.match(r"\s*(\d+)", row)  # may be followed by an icon (blinkers)
         hid = re.search(r"pw01dud\d\d(\d{10})/", row)
-        hname = re.search(r'<div class="name"><a[^>]*>([^<]+)</a>', row)
-        jock = re.search(r"pw04kmk\d(\d{5})/[0-9A-F]{2}'\);\">([^<]+)</a>", row)
-        sexage = re.search(r'<p class="age">([牡牝セ])(\d+)', row)
+        hname = re.search(r'pw01dud\d{12}/[0-9A-F]{2}">([^<]+)</a>', row)  # the horse's own link
+        jock = re.search(r"pw04k\w\w\d(\d{5})/[0-9A-F]{2}'\);\">([^<]+)</a>", row)
+        sexage = re.search(r'<p class="age">(牡|牝|せん|セ)(\d+)', row)  # JRA writes geldings せん
         wt = re.search(r'<p class="weight">\s*([\d.]+)', row)
         if not hid or not hname:
             continue
         horses.append({
             "horse_id": hid.group(1), "horse_name": hname.group(1).strip(),
-            "sex": sexage.group(1) if sexage else None, "age": int(sexage.group(2)) if sexage else None,
+            "sex": {"せん": "セ"}.get(sexage.group(1), sexage.group(1)) if sexage else None, "age": int(sexage.group(2)) if sexage else None,
             "weight_carried": float(wt.group(1)) if wt else None,
             "frame": frame, "number": int(num.group(1)) if num else None,
             "jockey_id": jock.group(1) if jock else None,
