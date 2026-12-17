@@ -693,12 +693,16 @@ def settle():
                if s == "missing"}
     con.close()
     today = now_jst().date()
+    # A race with no result after a few days counts as not run only when other races of that day
+    # did get results: when the sites refuse every result page, the races ran and stay open.
+    have = set(res["race_id"])
+    read_days = set(open_.loc[open_["race_id"].isin(have), "date"])
     n = 0
     for i, r in open_.iterrows():
         rr = res[(res["race_id"] == r["race_id"]) & (res["number"] == r["number"])]
         if rr.empty:
             old = (today - dt.date.fromisoformat(r["date"])).days >= 4
-            if r["race_id"] in missing or (old and r["race_id"] not in set(res["race_id"])):
+            if r["race_id"] in missing or (old and r["race_id"] not in have and r["date"] in read_days):
                 b.loc[i, ["settled", "finish", "payout"]] = [True, "中止", r["stake"]]  # race not run: refund
                 n += 1
             continue
