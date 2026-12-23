@@ -1015,6 +1015,11 @@ def main():
         ab = ab / ab.sum()
         for h in kikka["horses"]:
             h["p_ability"] = num(ab.get(h["name"]), 4)
+    ai_win = Path("/mnt/project-files/keiba-sim/arima2026/ai_win.csv")
+    if ai_win.exists():  # top-3 rate of the same model as the AI win rate
+        t3 = pd.read_csv(ai_win).set_index("horse_name")["p_top3"]
+        for h in kikka["horses"]:
+            h["p_top3"] = num(t3.get(h["name"]), 4)
     kikka["theater"] = copy_theater(args.featured)
     if (OUT.parent / "replay.html").exists():  # the gate-aware race replay (published by its own thread), on the day's going
         turf = [x for x in kikka.get("baba", {}).get("same_day", []) if x["surface"] == "芝"]
