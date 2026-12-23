@@ -19,8 +19,9 @@ python3 theater/tools/build_field.py --predictions portal/arima_field_preds.csv 
   --distance 2500 --title "有馬記念 2026" --past 有馬記念 --out theater/data/arima2026.field.json > /dev/null
 node theater/tools/calibrate.mjs theater/data/arima2026.field.json theater/data/arima2026.json | tail -2
 PR=${PIXEL_TOOLS:-/tmp/pr}
-if [ ! -d "$PR" ]; then cp -r $SH/pixel-race "$PR"; sed -i "s|/home/user/hishiki-taisei/keiba-sim/theater/tools|$PWD/theater/tools|" "$PR/tools/build_race.py"; fi
-python3 "$PR/tools/build_race.py" --entries $SH/arima2026/entries.csv --predictions portal/arima_field_preds.csv --out portal/pixel_arima2026.field.json > /dev/null
+cp $SH/pixel-race/web/*.js portal/www/pixel-race/
+rm -rf "$PR"; if true; then cp -r $SH/pixel-race "$PR"; sed -i "s|/home/user/hishiki-taisei/keiba-sim/theater/tools|$PWD/theater/tools|" "$PR/tools/build_race.py"; fi
+python3 "$PR/tools/build_race.py" --entries $SH/arima2026/entries.csv --predictions $SH/arima2026/ai_win.csv --out portal/pixel_arima2026.field.json > /dev/null
 node "$PR/tools/calibrate.mjs" portal/pixel_arima2026.field.json portal/pixel_arima2026.json 2000 | tail -1
 python3 "$PR/tools/trim.py" portal/pixel_arima2026.json portal/www/pixel-race/data/arima2026.json
 python3 portal/arima_trends.py

@@ -18,7 +18,7 @@
  },
  "pace_races": 18,
  "model": {
-  "source": "arima_field_preds.csv:勝率(モデル)"
+  "source": "AIモデルの勝率（ai_win.csv、2026-12-23 20:05 JST版）"
  },
  "past": [
   {
@@ -138,7 +138,7 @@
    "jockey": "スミヨン",
    "gate": null,
    "frame": null,
-   "p_model": 0.0157,
+   "p_model": 0.0168,
    "horse_id": "2020190005",
    "style": 0.522,
    "move": 0.44,
@@ -148,6 +148,7 @@
    "form_sd": 1,
    "n_long": 2,
    "n_soft": 0,
+   "p_top3_model": 0.0796,
    "recent": [
     {
      "date": "2026-11-29",
@@ -170,14 +171,14 @@
      "last3f": 33.5
     }
    ],
-   "ability": -0.157
+   "ability": -0.13
   },
   {
    "name": "ダノンデサイル",
    "jockey": "戸崎圭",
    "gate": null,
    "frame": null,
-   "p_model": 0.1524,
+   "p_model": 0.1899,
    "horse_id": "2021105143",
    "style": 0.54,
    "move": -0.086,
@@ -187,6 +188,7 @@
    "form_sd": 0.6,
    "n_long": 6,
    "n_soft": 1,
+   "p_top3_model": 0.4637,
    "recent": [
     {
      "date": "2026-11-29",
@@ -239,14 +241,14 @@
      "last3f": 35
     }
    ],
-   "ability": 0.214
+   "ability": 0.265
   },
   {
    "name": "ロブチェン",
    "jockey": "松山",
    "gate": null,
    "frame": null,
-   "p_model": 0.1306,
+   "p_model": 0.1434,
    "horse_id": "2023107089",
    "style": 0.41,
    "move": 0.41,
@@ -256,6 +258,7 @@
    "form_sd": 0.955,
    "n_long": 3,
    "n_soft": 1,
+   "p_top3_model": 0.3866,
    "recent": [
     {
      "date": "2026-10-25",
@@ -308,14 +311,14 @@
      "last3f": 33.4
     }
    ],
-   "ability": 0.195
+   "ability": 0.224
   },
   {
    "name": "クロワデュノール",
    "jockey": "Ｃデムーロ",
    "gate": null,
    "frame": null,
-   "p_model": 0.1363,
+   "p_model": 0.1617,
    "horse_id": "2022105102",
    "style": 0.303,
    "move": 0.252,
@@ -325,6 +328,7 @@
    "form_sd": 0.6,
    "n_long": 5,
    "n_soft": 1,
+   "p_top3_model": 0.4192,
    "recent": [
     {
      "date": "2026-11-29",
@@ -377,14 +381,14 @@
      "last3f": 34.9
     }
    ],
-   "ability": 0.205
+   "ability": 0.241
   },
   {
    "name": "メイショウタバル",
    "jockey": "武豊",
    "gate": null,
    "frame": null,
-   "p_model": 0.088,
+   "p_model": 0.0453,
    "horse_id": "2021103272",
    "style": 0.127,
    "move": -0.05,
@@ -394,6 +398,7 @@
    "form_sd": 1.213,
    "n_long": 6,
    "n_soft": 2,
+   "p_top3_model": 0.1689,
    "recent": [
     {
      "date": "2026-11-29",
@@ -446,14 +451,14 @@
      "last3f": 33.1
     }
    ],
-   "ability": 0.327
+   "ability": 0.22
   },
   {
    "name": "レガレイラ",
    "jockey": "岩田望",
    "gate": null,
    "frame": null,
-   "p_model": 0.0932,
+   "p_model": 0.0887,
    "horse_id": "2021105898",
    "style": 0.519,
    "move": 0.26,
@@ -463,6 +468,7 @@
    "form_sd": 0.736,
    "n_long": 7,
    "n_soft": 3,
+   "p_top3_model": 0.2764,
    "recent": [
     {
      "date": "2026-11-01",
@@ -515,14 +521,14 @@
      "last3f": 34.2
     }
    ],
-   "ability": 0.12
+   "ability": 0.138
   },
   {
    "name": "ジュウリョクピエロ",
    "jockey": "今村",
    "gate": null,
    "frame": null,
-   "p_model": 0.0234,
+   "p_model": 0.0364,
    "horse_id": "2023102979",
    "style": 0.701,
    "move": 0.131,
@@ -532,6 +538,7 @@
    "form_sd": 1.059,
    "n_long": 2,
    "n_soft": 1,
+   "p_top3_model": 0.1442,
    "recent": [
     {
      "date": "2026-11-15",
@@ -584,14 +591,14 @@
      "last3f": 37.2
     }
    ],
-   "ability": -0.116
+   "ability": -0.035
   },
   {
    "name": "マスカレードボール",
    "jockey": "ルメール",
    "gate": null,
    "frame": null,
-   "p_model": 0.1653,
+   "p_model": 0.1724,
    "horse_id": "2022105519",
    "style": 0.523,
    "move": 0.111,
@@ -601,6 +608,7 @@
    "form_sd": 0.853,
    "n_long": 3,
    "n_soft": 0,
+   "p_top3_model": 0.4353,
    "recent": [
     {
      "date": "2026-11-29",
@@ -653,14 +661,14 @@
      "last3f": 33.7
     }
    ],
-   "ability": 0.148
+   "ability": 0.173
   },
   {
    "name": "アドマイヤテラ",
    "jockey": "岩田康",
    "gate": null,
    "frame": null,
-   "p_model": 0.0135,
+   "p_model": 0.0132,
    "horse_id": "2021105369",
    "style": 0.481,
    "move": 0.77,
@@ -670,6 +678,7 @@
    "form_sd": 0.856,
    "n_long": 7,
    "n_soft": 2,
+   "p_top3_model": 0.0675,
    "recent": [
     {
      "date": "2026-08-16",
@@ -722,14 +731,14 @@
      "last3f": 34.8
     }
    ],
-   "ability": -0.267
+   "ability": -0.244
   },
   {
    "name": "ファミリータイム",
    "jockey": "菅原明",
    "gate": null,
    "frame": null,
-   "p_model": 0.0104,
+   "p_model": 0.0059,
    "horse_id": "2021100651",
    "style": 0.3,
    "move": -0.348,
@@ -739,6 +748,7 @@
    "form_sd": 1.122,
    "n_long": 7,
    "n_soft": 2,
+   "p_top3_model": 0.0372,
    "recent": [
     {
      "date": "2026-11-08",
@@ -791,14 +801,14 @@
      "last3f": 34.4
     }
    ],
-   "ability": -0.141
+   "ability": -0.177
   },
   {
    "name": "エコロディノス",
    "jockey": "田口",
    "gate": null,
    "frame": null,
-   "p_model": 0.0283,
+   "p_model": 0.0134,
    "horse_id": "2022105073",
    "style": 0.213,
    "move": -0.223,
@@ -808,6 +818,7 @@
    "form_sd": 1.211,
    "n_long": 3,
    "n_soft": 2,
+   "p_top3_model": 0.0682,
    "recent": [
     {
      "date": "2026-10-04",
@@ -860,14 +871,14 @@
      "last3f": 35
     }
    ],
-   "ability": 0.063
+   "ability": -0.02
   },
   {
    "name": "ヘデントール",
    "jockey": "プーシャン",
    "gate": null,
    "frame": null,
-   "p_model": 0.0367,
+   "p_model": 0.0282,
    "horse_id": "2021105521",
    "style": 0.622,
    "move": 0.271,
@@ -877,6 +888,7 @@
    "form_sd": 0.782,
    "n_long": 8,
    "n_soft": 1,
+   "p_top3_model": 0.1193,
    "recent": [
     {
      "date": "2026-11-29",
@@ -929,14 +941,14 @@
      "last3f": 35.3
     }
    ],
-   "ability": -0.073
+   "ability": -0.075
   },
   {
    "name": "コスモキュランダ",
    "jockey": "丹内",
    "gate": null,
    "frame": null,
-   "p_model": 0.0147,
+   "p_model": 0.008,
    "horse_id": "2021106787",
    "style": 0.209,
    "move": -0.115,
@@ -946,6 +958,7 @@
    "form_sd": 0.995,
    "n_long": 6,
    "n_soft": 2,
+   "p_top3_model": 0.0455,
    "recent": [
     {
      "date": "2026-11-29",
@@ -998,14 +1011,14 @@
      "last3f": 36.7
     }
    ],
-   "ability": 0.121
+   "ability": 0.063
   },
   {
    "name": "ヴェルテンベルク",
    "jockey": "横山典",
    "gate": null,
    "frame": null,
-   "p_model": 0.0019,
+   "p_model": 0.0022,
    "horse_id": "2020103060",
    "style": 0.748,
    "move": 0.598,
@@ -1015,6 +1028,7 @@
    "form_sd": 0.837,
    "n_long": 7,
    "n_soft": 2,
+   "p_top3_model": 0.0176,
    "recent": [
     {
      "date": "2026-11-29",
@@ -1067,14 +1081,14 @@
      "last3f": 34
     }
    ],
-   "ability": -0.316
+   "ability": -0.306
   },
   {
    "name": "バステール",
    "jockey": "川田",
    "gate": null,
    "frame": null,
-   "p_model": 0.0806,
+   "p_model": 0.0671,
    "horse_id": "2023107247",
    "style": 0.796,
    "move": 0.794,
@@ -1084,6 +1098,7 @@
    "form_sd": 1.063,
    "n_long": 3,
    "n_soft": 1,
+   "p_top3_model": 0.2257,
    "recent": [
     {
      "date": "2026-10-25",
@@ -1136,14 +1151,14 @@
      "last3f": 34.9
     }
    ],
-   "ability": -0.049
+   "ability": -0.057
   },
   {
    "name": "スティンガーグラス",
    "jockey": "マーカンド",
    "gate": null,
    "frame": null,
-   "p_model": 0.009,
+   "p_model": 0.0076,
    "horse_id": "2021105829",
    "style": 0.61,
    "move": 0.405,
@@ -1153,6 +1168,7 @@
    "form_sd": 1.035,
    "n_long": 8,
    "n_soft": 3,
+   "p_top3_model": 0.0453,
    "recent": [
     {
      "date": "2026-06-14",
@@ -1205,53 +1221,53 @@
      "last3f": 35.2
     }
    ],
-   "ability": -0.276
+   "ability": -0.277
   }
  ],
- "speed_scale": 1.0072884629228325,
+ "speed_scale": 1.0070320959932735,
  "calibration": {
   "races_per_round": 2000,
   "rounds": 16,
   "check_races": 4000,
-  "median_win_time": 152.6,
+  "median_win_time": 152.5,
   "par_time": 152.6,
-  "mean_gap": 0.0032,
-  "largest_gap": 0.0089,
+  "mean_gap": 0.003,
+  "largest_gap": 0.0106,
   "win": [
-   0.0153,
-   0.1435,
-   0.1308,
-   0.1417,
-   0.082,
-   0.1013,
-   0.0273,
-   0.166,
-   0.011,
-   0.0103,
-   0.028,
-   0.0415,
-   0.0173,
-   0.0023,
-   0.0735,
-   0.0085
+   0.0177,
+   0.1823,
+   0.144,
+   0.1638,
+   0.0408,
+   0.0993,
+   0.0408,
+   0.1732,
+   0.0095,
+   0.006,
+   0.0127,
+   0.0315,
+   0.0088,
+   0.0018,
+   0.0625,
+   0.0055
   ],
   "place": [
-   0.0685,
-   0.4385,
-   0.3408,
-   0.3878,
-   0.2183,
-   0.3293,
-   0.097,
-   0.4078,
-   0.0505,
-   0.0453,
-   0.089,
-   0.1688,
-   0.081,
-   0.0183,
-   0.2183,
-   0.0413
+   0.076,
+   0.5135,
+   0.3633,
+   0.436,
+   0.1345,
+   0.3318,
+   0.1345,
+   0.4285,
+   0.0558,
+   0.0315,
+   0.052,
+   0.1465,
+   0.052,
+   0.018,
+   0.1908,
+   0.0355
   ]
  }
 }

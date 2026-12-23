@@ -488,7 +488,9 @@ class PixelRace extends HTMLElement {
     if (remEl.textContent !== txt) remEl.textContent = txt;
     const f = this._field, li = st.s.indexOf(lead), fo = this.follow;
     const show = t > 0 && t < this.race.time[this.race.order[0]] ? (fo >= 0 ? fo : li) : -1;
-    const lt = show < 0 ? "" : `${fo >= 0 ? "注目" : "先頭"} ${f.horses[show]._num ? f.horses[show]._num + " " : ""}${f.horses[show].name}`;
+    const rank = show < 0 ? 0 : 1 + Array.from(st.s).filter(x => x > st.s[show]).length;
+    const gauge = show < 0 ? "" : "▮".repeat(Math.round(5 * st.e[show])) + "▯".repeat(5 - Math.round(5 * st.e[show]));
+    const lt = show < 0 ? "" : `${fo >= 0 ? rank + "番手" : "先頭"} ${f.horses[show]._num ? f.horses[show]._num + " " : ""}${f.horses[show].name}${fo >= 0 ? "　余力" + gauge : ""}`;
     const le = this.$(".lead"); if (le.textContent !== lt) le.textContent = lt;
     const ct = fmtTime(Math.max(0, Math.min(t, this.race.time[this.race.order[0]])));
     if (clk.textContent !== ct) clk.textContent = ct;

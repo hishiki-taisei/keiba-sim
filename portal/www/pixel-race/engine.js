@@ -28,7 +28,7 @@ export const DT = 0.25;
 // Tunable constants, exported so the validation tools can try other values.
 export const P = {
   FORM_TURF: 0.22, FORM_DIRT: 0.36, PACE_SD: 0.012, LEAD_PACE: 0.0, LEAD_AT: 0.15,
-  DRAFT: 0.9, EARLY_IN: 1.8, KICK_GAIN: 0.22, STAM_E: 0.03, E_SD: 0.015, WANT_SD: 0.08,
+  DRAFT: 0.9, EARLY_IN: 1.8, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 0.0, CONSIST: 0.0, KICK_GAIN: 0.22, STAM_E: 0.03, E_SD: 0.015, WANT_SD: 0.08,
 };
 
 const LANE = 1.25;           // lateral spacing between two horses side by side (m)
@@ -160,7 +160,8 @@ export function runRace(field, opts = {}) {
     moveAt = new Float64Array(H), kickV = new Float64Array(H), e0 = new Float64Array(H);
   for (let i = 0; i < H; i++) {
     const h = horses[i];
-    const form = (FORM()[surface] ?? 0.22) * (h.form_sd ?? 1) * normal(rand);
+    // stronger horses run closer to their best from race to race (P.CONSIST)
+    const form = (FORM()[surface] ?? 0.22) * (h.form_sd ?? 1) * Math.exp(-P.CONSIST * (h.ability ?? 0)) * normal(rand);
     cap[i] = (prof.cap * scale + (h.ability ?? 0) + 0.12 * goingWeight * (h.going ?? 0) + form) * goingSpeed;
     want[i] = clamp((h.style ?? 0.5) + P.WANT_SD * normal(rand), 0, 1);
     const move = h.move ?? 0, stam = h.stamina ?? 0;
@@ -170,6 +171,9 @@ export function runRace(field, opts = {}) {
     e0[i] = budget * (1 + P.STAM_E * stam) * (1 + P.E_SD * normal(rand));
   }
 
+  // a slow start: held in the gate for up to SLOW_MAX s (about 1-8 m lost)
+  const delay = new Float64Array(H);
+  for (let i = 0; i < H; i++) if (rand() < P.SLOW_P) delay[i] = 0.15 + rand() * P.SLOW_MAX;
   const s = new Float64Array(H), y = new Float64Array(H), v = new Float64Array(H),
     e = Float64Array.from(e0), tFin = new Float64Array(H).fill(Infinity), t600 = new Float64Array(H).fill(NaN);
   const done = new Uint8Array(H);
@@ -215,6 +219,7 @@ export function runRace(field, opts = {}) {
         s[i] += v[i] * DT;
         continue;
       }
+      if (t < delay[i]) { v[i] = 0; continue; }
       const rem = D - s[i];
       const m = s[i] | 0, grade = tab.grade[m];
       const straight = tab.home[m] === 1 && rem < 600;
@@ -270,6 +275,9 @@ export function runRace(field, opts = {}) {
         // look for room one horse wider; inside if it is clearer
         const out = roomAt(i, y[i] + LANE, s, y, idx, r), inside = y[i] >= LANE && roomAt(i, y[i] - LANE, s, y, idx, r);
         if (out) dy = 1.4; else if (inside) dy = -1.4;
+      } else if (straight && P.FAN > 0 && spurting && block >= 0 && gapAhead < 4 * LENGTH) {
+        // in the straight, angle out for a clear run before getting stopped
+        if (roomAt(i, y[i] + LANE, s, y, idx, r)) dy = P.FAN;
       } else if (!straight) {
         // early on, everyone angles in toward the rail while there is room;
         // later only a slow drift back in
