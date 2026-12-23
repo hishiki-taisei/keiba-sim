@@ -28,7 +28,7 @@ export const DT = 0.25;
 // Tunable constants, exported so the validation tools can try other values.
 export const P = {
   FORM_TURF: 0.22, FORM_DIRT: 0.36, PACE_SD: 0.012, LEAD_PACE: 0.0, LEAD_AT: 0.15,
-  DRAFT: 0.9, EARLY_IN: 1.8, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 1.0, CONSIST: 0.0, KICK_GAIN: 0.22, STAM_E: 0.03, E_SD: 0.015, WANT_SD: 0.08,
+  DRAFT: 0.9, EARLY_IN: 1.8, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 1.0, CONSIST: 0.0, GATE_W: 0.9, TUCK: 0.0, DRIFT_IN: 0.25, BEND_IN: 1.2, KICK_GAIN: 0.22, STAM_E: 0.03, E_SD: 0.015, WANT_SD: 0.08,
 };
 
 const LANE = 1.25;           // lateral spacing between two horses side by side (m)
@@ -177,7 +177,7 @@ export function runRace(field, opts = {}) {
   const s = new Float64Array(H), y = new Float64Array(H), v = new Float64Array(H),
     e = Float64Array.from(e0), tFin = new Float64Array(H).fill(Infinity), t600 = new Float64Array(H).fill(NaN);
   const done = new Uint8Array(H);
-  for (let i = 0; i < H; i++) { y[i] = (gates[i] - 1) * LANE * 0.9; v[i] = 1.5; }
+  for (let i = 0; i < H; i++) { y[i] = (gates[i] - 1) * LANE * P.GATE_W; v[i] = 1.5; }
 
   const tab = tables(course);
   const checks = course.cornerChecks();
@@ -270,7 +270,7 @@ export function runRace(field, opts = {}) {
       if (rem < 400 && fifth - s[i] > 8) target -= Math.min(2.0 * longish, 0.08 * (fifth - s[i] - 8));
 
       // lateral movement
-      let dy = 0;
+      let dy = 0, tuckEase = 0;
       if (held || (spurting && block >= 0 && gapAhead < 3 * LENGTH && v[block] < target)) {
         // look for room one horse wider; inside if it is clearer
         const out = roomAt(i, y[i] + LANE, s, y, idx, r), inside = y[i] >= LANE && roomAt(i, y[i] - LANE, s, y, idx, r);
@@ -281,13 +281,16 @@ export function runRace(field, opts = {}) {
       } else if (!straight) {
         // early on, everyone angles in toward the rail while there is room;
         // later only a slow drift back in
-        if (y[i] > 0.05 && roomAt(i, y[i] - LANE * 0.6, s, y, idx, r)) dy = -(t < 25 ? (tab.bend[m] ? 1.2 : P.EARLY_IN) : 0.25);
+        if (y[i] > 0.05 && roomAt(i, y[i] - LANE * 0.6, s, y, idx, r)) dy = -(t < 25 ? (tab.bend[m] ? P.BEND_IN : P.EARLY_IN) : P.DRIFT_IN);
+        // stuck wide with someone on the inside: a horse that does not need
+        // the lead eases a little to drop in behind (P.TUCK m/s)
+        else if (P.TUCK > 0 && y[i] > LANE * 1.2 && want[i] > 0.25 && rem > 700) tuckEase = P.TUCK;
       }
       y[i] = clamp(y[i] + dy * DT, 0, course.width - 2);
 
       const accel = t < 4 ? 6.0 : 0.9;
       const decel = 0.7;
-      v[i] += clamp(target - v[i], -decel * DT, accel * DT);
+      v[i] += clamp(target - tuckEase - v[i], -decel * DT, accel * DT);
 
       let cost = (v[i] / 16) ** 3 * (1 + 35 * Math.max(grade, 0)) * DT;
       if (drafting && !spurting) cost *= P.DRAFT;
