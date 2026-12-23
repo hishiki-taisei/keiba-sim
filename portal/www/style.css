@@ -337,3 +337,4 @@ tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font
 .podium td { vertical-align: top; min-width: 90px; }
 .fair td { white-space: normal; }
 .fair td:first-child { font-size: 12px; }
+.pixel{margin-inline:-12px}@media(min-width:600px){.pixel{margin-inline:0}}

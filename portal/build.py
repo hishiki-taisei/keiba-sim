@@ -986,6 +986,8 @@ def main():
         {"label": "発走", "when": "12/27 15:40", "done": False},
     ]
     kikka["trends_file"] = "data/arima_trends.json"
+    if (OUT.parent / "pixel-race" / "data" / "arima2026.json").exists():  # side-view pixel race (pixel-race/ thread)
+        kikka["pixel"] = "pixel-race/data/arima2026.json"
     if args.ai_note:
         kikka["ai_note"] = args.ai_note
     if (card / "baba.json").exists():

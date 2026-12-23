@@ -10,3 +10,6 @@
    → `node theater/tools/calibrate.mjs theater/data/arima2026.field.json theater/data/arima2026.json`
 4. `python3 portal/arima_trends.py`（過去の傾向タブ）
 5. `python3 portal/build.py --featured theater/data/arima2026.json --sim portal/arima_sim.csv --wet /nonexistent --today /nonexistent --days 0 --ai-note "..."`（約5分）
+6. ドット絵レース：/mnt/project-files/keiba-sim/pixel-race/web/*.js を portal/www/pixel-race/ にコピー。
+   能力値は pixel-race/tools の build_race.py（--predictions portal/arima_field_preds.csv）→ calibrate.mjs → trim.py で
+   portal/www/pixel-race/data/arima2026.json（AI勝率と同じ勝率に合わせる）。build_race.py の sys.path はこのリポジトリの theater/tools に直す。

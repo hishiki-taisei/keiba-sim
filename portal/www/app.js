@@ -250,7 +250,7 @@ function raceView(r) {
   const view = { card: cardView, look: lookView, pp: ppView, ai: aiView, trend: trendView, race: theaterView, data: dataView, result: resultView, bet: betView }[state.tab](r);
   return `${raceNav(r)}${raceHead(r)}
     ${r.note ? `<p class="notice" style="margin:0">※${esc(r.note)}</p>` : ""}
-    ${r.replay || r.theater ? `<div class="racebtn"><button type="button" class="btn${state.tab === "race" ? " on" : ""}" data-tab="race">▶ ${r.replay ? "レース再現" : "展開"}を見る</button><span class="small sub">脚質と枠からレースを走らせます</span></div>` : ""}
+    ${r.replay || r.theater ? `<div class="racebtn"><button type="button" class="btn${state.tab === "race" ? " on" : ""}" data-tab="race">▶ ${r.pixel ? "ドット絵でレースを見る" : r.replay ? "レース再現" : "展開"}${r.pixel ? "" : "を見る"}</button><span class="small sub">脚質と枠からレースを走らせます</span></div>` : ""}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join("")}</div>
     ${view}`;
 }
@@ -483,7 +483,20 @@ function ppView(r) {
 
 // --- 展開 (the race replay, the same component as theater/)
 let theaterLoaded = false;
+let pixelLoaded = false;
 function theaterView(r) {
+  if (r.pixel && state.view !== "top") {
+    if (!pixelLoaded) {
+      pixelLoaded = true;
+      const s = document.createElement("script");
+      s.type = "module"; s.src = "pixel-race/pixel-race.js";
+      document.head.appendChild(s);
+    }
+    const drawn = r.horses.some((h) => h.number);
+    return `<p class="small sub" style="margin:0">横から見た中継風のドット絵で、このレースを走らせます。各馬の脚質・末脚・スタミナで走り、何千回も走らせるとAI勝率どおりの割合で勝つように強さを合わせてあります。<b>${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}AI勝率がまだ暫定なので、このレースの強さも暫定です。</b></p>
+    <div class="pixel"><pixel-race src="${esc(r.pixel)}"></pixel-race></div>
+    ${r.theater ? `<p class="small" style="margin:0"><button type="button" class="linkbtn" data-view="top">真上から見る版（コース全体の位置取り）</button></p>` : ""}`;
+  }
   if (r.replay) {
     return `<p class="small sub" style="margin:0">各馬の巡航速度・スタミナ・最高速度・脚質と枠順でコースを走らせます。勝率はどこにも入力しておらず、「1000回走らせる」の勝率は走らせた結果を数えたものです（AI予想タブの「展開シミュ」と同じしくみ）。馬場は今日の発表に合わせてあり、再現の中で切り替えられます。</p>
     <iframe class="replay" src="${esc(r.replay)}" title="レース再現" loading="lazy"></iframe>`;
@@ -494,7 +507,7 @@ function theaterView(r) {
     s.type = "module"; s.src = "theater/player.js";
     document.head.appendChild(s);
   }
-  return `<p class="small sub" style="margin:0">各馬の${term("脚質")}・末脚・スタミナでコースを走らせます。「もう一回」で毎回違うレースになり、何千回も走らせるとAI勝率どおりの割合で勝つように合わせてあります。ペースや馬場を変えると、得意不得意で勝率が動きます。</p>
+  return `${r.pixel ? `<p class="small" style="margin:0"><button type="button" class="linkbtn" data-view="pixel">ドット絵の中継に戻る</button></p>` : ""}<p class="small sub" style="margin:0">各馬の${term("脚質")}・末脚・スタミナでコースを走らせます。「もう一回」で毎回違うレースになり、何千回も走らせるとAI勝率どおりの割合で勝つように合わせてあります。ペースや馬場を変えると、得意不得意で勝率が動きます。</p>
     <div class="theater"><race-theater src="${esc(r.theater)}"></race-theater></div>`;
 }
 
@@ -982,6 +995,8 @@ document.addEventListener("click", (ev) => {
     else F[k] = F[k].includes(sf.dataset.key) ? F[k].filter((x) => x !== sf.dataset.key) : [...F[k], sf.dataset.key];
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
   }
+  const vw = t.closest("[data-view]");
+  if (vw) { state.view = vw.dataset.view; return render(); }
   const go = t.closest("[data-go]");
   if (go) state.tab = go.dataset.go;  // the link then opens the race on that tab
   const day = t.closest("[data-day]");
