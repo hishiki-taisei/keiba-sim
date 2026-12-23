@@ -554,6 +554,7 @@ function aiView(r) {
     ${done(r) ? "" : `<button type="button" class="linkbtn" data-tab="bet">買い目タブ</button>に、オッズとAI勝率から見た券種ごとの買い方があります。`}</p>` : ""}
     <div class="tw"><table class="aitab"><thead><tr><th class="c">印</th>${hasNum ? `<th class="c">番</th>` : ""}<th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">${term("AI勝率")}<div class="hs pc">下段は人気から見た勝率</div></th>${hasSim && simSame ? `<th class="r">稍重なら<div class="hs">重なら</div></th>` : ""}${hasSim && !simSame ? `<th class="r">${r.ai_note ? "展開シミュ<div class=\"hs\">別のAI</div>" : `展開シミュ<div class="hs">${hs.some((h) => h.sim?.win_soft != null) ? "枠順・道悪込み" : "枠順・ペース込み"}</div>`}</th>` : ""}${hasAb ? `<th class="r pc">走りだけ<div class="hs">オッズなしのAI</div></th>` : ""}${hasOdds ? `<th class="r">${term("期待値")}</th>` : `<th class="r">${term("適正オッズ")}</th>`}<th class="r">${term("3着内率")}</th><th class="c pc">データ</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${consensusView(r, hs)}
+    ${outlookView(r, hs)}
     ${hasOdds ? "" : fairView(r, hs)}
     <p class="small sub" style="margin:0">${r.ai_note ? r.ai_note + " " : r.pipeline ? `AI勝率は、オッズを使わない新しい予想パイプラインの値です。過去の走りから出した基礎能力に、距離・コース・馬場・騎手などの条件適性と調教評価を足し、枠と脚質からの位置取り、ペース、前日までの馬場傾向を入れて、このレースを重馬場で10万回走らせて数えました。下段の「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。「展開シミュ」の下段は、同じ計算を稍重と重でそれぞれ10万回やり直した勝率です（上段と3着内率は重）。${r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、このAI勝率どおりに勝つよう強さを合わせた別のシミュレーターです。` : ""}` : `AI勝率は、オッズを出発点に、過去の走りやペースの有利不利からオッズのずれを直した値です。「走りだけ」はオッズを使わず過去の走りだけで出した勝率で、人気とどれだけ違う見方をしているかの参考です（こちらは本命の的中率が1番人気より低い）。「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。${hasSim ? `「展開シミュ」は勝率を入力に使わず、馬ごとのスタミナ・末脚・脚質と枠順、道悪の得意不得意からレースを稍重と重で各6000回走らせて数えた勝率です（過去350レースの検証で強気すぎた分をならした値）。` : ""}${hasSim ? "3着内率もこのシミュレーションの値です。" : ""}${r.replay ? `<button type="button" class="linkbtn" data-tab="race">レース再現タブ</button>で、このシミュレーションのレースを1回ずつ見られます。` : r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、AI勝率どおりに勝つよう強さを合わせた別のシミュレーターです${hasSim ? "" : "（3着内率はその結果）"}。` : ""}`}データの＋－は出馬表のチェック項目の数です。<a href="#about">計算方法</a></p>`;
 }
@@ -585,6 +586,35 @@ function trendView(r) {
     ${T.tables.map(tbl).join("")}
     <section class="blk"><h3>過去の1〜3着</h3><div class="tw"><table class="podium"><thead><tr><th>年</th><th>1着</th><th>2着</th><th>3着</th></tr></thead><tbody>${pod}</tbody></table></div>
     <p class="small sub" style="margin:4px 0 0">前走は「レース名 着順」です。</p></section>`;
+}
+
+// A short read on each of the AI's top six: the numbers, where the yardsticks
+// disagree, and the card's strongest plus and minus points.
+function outlookView(r, hs) {
+  if (done(r) || hs.length < 6) return "";
+  const T = state.trends?.runners ? new Map(state.trends.runners.map((x) => [x.name, x])) : new Map();
+  const LBL = Object.fromEntries((state.trends?.tables || []).map((t) => [t.key, t.label]));
+  const simRank = new Map(hs.filter((h) => h.sim).slice().sort((a, b) => b.sim.win - a.sim.win).map((h, i) => [h, i + 1]));
+  const card = (h, i) => {
+    const notes = [];
+    const sr = simRank.get(h);
+    if (sr && Math.abs(sr - (i + 1)) >= 3) notes.push(sr > i + 1 ? `展開シミュでは${sr}位と低め（位置取りやペースで不利と見ています）` : `展開シミュでは${sr}位と高め（位置取りやペースで有利と見ています）`);
+    const t = T.get(h.name);
+    const up = (t?.marks || []).filter((m) => m.sign > 0).map((m) => `${LBL[m.key] || ""}「${m.value}」`);
+    const dn = (t?.marks || []).filter((m) => m.sign < 0).map((m) => `${LBL[m.key] || ""}「${m.value}」`);
+    if (up.length) notes.push(`過去の有馬記念でよく来る形：${up.join("・")}`);
+    if (dn.length) notes.push(`過去の有馬記念で来にくい形：${dn.join("・")}`);
+    const plus = (h.checks || []).filter((c) => c.s === "+").sort((a, b) => b.top3 / b.base - a.top3 / a.base).slice(0, 2);
+    const minus = (h.checks || []).filter((c) => c.s === "-").sort((a, b) => a.top3 / a.base - b.top3 / b.base).slice(0, 2);
+    const ck = (c, sg) => `<li class="${sg === "+" ? "sp" : "sm"}">${sg === "+" ? "＋" : "－"}${esc(c.k)}：${esc(c.d || c.v)}<span class="sub">（同じ条件の3着内率${pct(c.top3, 0)}）</span></li>`;
+    return `<div class="olk"><div class="olk-h"><span class="${i === 0 ? "ai1" : ""}">${AIMARK[i] || ""}</span>${h.number ? waku(h.frame, h.number) : ""}<b>${esc(h.name)}</b>
+      <span class="olk-n">勝${pct(h.p_ai, 0)}・3着内${pct(h.p_top3 ?? h.sim?.place, 0)}</span></div>
+      <div class="small sub">${esc(h.style ?? "")}・${esc(h.jockey ?? "")}・通算${h.records ? rec(h.records.all) : "–"}・中山芝${h.records ? rec(h.records.course) : "–"}・2500m前後${h.records ? rec(h.records.band) : "–"}</div>
+      ${notes.length ? `<ul class="small">${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${plus.length || minus.length ? `<ul class="small ck">${plus.map((c) => ck(c, "+")).join("")}${minus.map((c) => ck(c, "-")).join("")}</ul>` : ""}</div>`;
+  };
+  return `<section class="blk"><h3>上位6頭の見立て</h3><div class="olks">${hs.slice(0, 6).map(card).join("")}</div>
+    <p class="small sub" style="margin:2px 0 0">成績は1着-2着-3着-着外の回数。「2500m前後」は今回と同じ距離帯の芝。＋－は出馬表のチェック項目のうち、平均との差が大きいものです。</p></section>`;
 }
 
 // Several yardsticks side by side: each horse's rank by the AI, the race

@@ -355,3 +355,12 @@ tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font
 .cons .rk1 { background: #c41a1a; color: #fff; font-weight: 700; }
 .cons .rk2 { background: #e4772a; color: #fff; font-weight: 700; }
 .cons .rk3 { background: #e9b949; color: #1b1b1b; font-weight: 700; }
+.olks { display: grid; gap: 8px; }
+@media (min-width: 700px) { .olks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.olk { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 3px; }
+.olk-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.olk-h .ai1 { color: var(--red); }
+.olk-h b { font-size: 15px; }
+.olk-n { margin-left: auto; font-weight: 700; font-size: 13px; }
+.olk ul { margin: 0; padding-left: 1.1em; }
+.olk ul.ck { list-style: none; padding-left: 0; }
