@@ -299,3 +299,41 @@ table.tix td.names { white-space: normal; color: var(--sub); font-size: 12px; }
 .tix .waku { margin: 0; }
 .sep { margin: 0 2px; color: var(--sub); }
 tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 700; }
+
+/* featured race card on the home page */
+.hero { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: grid; gap: 10px; padding-bottom: 12px; }
+.hero > :not(.hero-head) { margin-inline: 12px; }
+.hero-head { display: grid; gap: 2px; padding: 14px 12px 12px; color: #fff; text-decoration: none !important;
+  background: linear-gradient(135deg, #0b5f3a 0%, #134e2f 55%, #7a1d1d 100%); }
+.hero-date { font-size: 12px; opacity: .85; }
+.hero-name { font-size: 24px; font-weight: 800; letter-spacing: .02em; display: flex; align-items: center; gap: 6px; }
+.hero-cond { font-size: 13px; opacity: .9; }
+.hero-cd { margin-top: 6px; justify-self: start; font-weight: 700; font-size: 15px; background: rgba(255,255,255,.16); border-radius: 999px; padding: 2px 12px; }
+.hero-sub { font-size: 14px; margin-top: 2px; }
+.hero-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hero-top li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 70px 48px; align-items: center; gap: 6px; }
+.hero-top .hm { text-align: center; font-weight: 700; }
+.hero-top .hm.ai1 { color: var(--red); }
+.hero-top .hnm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.hero-top .hbar { height: 8px; background: var(--bar-bg); border-radius: 4px; overflow: hidden; }
+.hero-top .hbar i { display: block; height: 100%; background: var(--barc); }
+.hero-top b { text-align: right; }
+.hero-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.hero-links .btn { flex: 1 1 40%; text-align: center; padding: 8px 6px; }
+.stage { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; }
+.stage li { display: grid; gap: 1px; text-align: center; font-size: 11px; padding: 5px 2px; border-radius: 6px; background: var(--head); color: var(--sub); }
+.stage li b { font-size: 12px; color: var(--fg); }
+.stage li.done { background: var(--t3); }
+.stage li.done b::before { content: "✓ "; color: var(--accent); }
+
+/* 過去の傾向 */
+.trend .pbar i.hi { background: var(--accent); }
+.trend .pbar i.lo { background: var(--red); opacity: .6; }
+.trendfit td { vertical-align: top; }
+.chip { display: inline-block; font-size: 11px; line-height: 1.4; border-radius: 4px; padding: 1px 5px; margin: 1px 3px 1px 0; white-space: nowrap; }
+.chip small { opacity: .75; }
+.chip.up { background: var(--t3); }
+.chip.dn { background: var(--t1); }
+.podium td { vertical-align: top; min-width: 90px; }
+.fair td { white-space: normal; }
+.fair td:first-child { font-size: 12px; }

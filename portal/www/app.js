@@ -29,6 +29,7 @@ const TERMS = {
   "通過": "各コーナーを何番手で通ったか。",
   "脚質": "位置取りの傾向。逃げ＝先頭、先行＝前の方、差し＝中団、追込＝後方。",
   "系統": "父の血筋のグループ。得意な距離や馬場が似やすい。",
+  "適正オッズ": "AIの見立てで損得なしになる倍率（1÷当たる確率）。実際のオッズがこれより高ければ、AIから見て割のいい馬券。",
   "期待値": "AI勝率×単勝オッズ。1を超えると、AIの見立てでは割のいい馬券。",
   "印": "自分の予想。◎本命 ○対抗 ▲単穴 △連下 ☆穴。押すたびに切り替わります。",
   "馬場": "良→稍重→重→不良の順に水分が多く、時計がかかります。",
@@ -120,9 +121,12 @@ async function route() {
       await liveOdds(state.race);
       state.open = null;
       state.sort = state.race.horses.some((x) => x.number) ? { key: "num", dir: 1 } : { key: "ai", dir: -1 };
-      if (!["card", "look", "pp", "ai", "race", "data", "result", "bet"].includes(state.tab) || (state.tab === "ai" && !state.race.has_ai) || (state.tab === "race" && !state.race.theater && !state.race.replay) || (state.tab === "result" && !done(state.race))) state.tab = "card";
+      if (!["card", "look", "pp", "ai", "trend", "race", "data", "result", "bet"].includes(state.tab) || (state.tab === "trend" && !state.race.trends_file) || (state.tab === "ai" && !state.race.has_ai) || (state.tab === "race" && !state.race.theater && !state.race.replay) || (state.tab === "result" && !done(state.race))) state.tab = "card";
     }
   } else state.race = null;
+  const f = state.index.featured?.[0];
+  if (!state.race && !h && f && !state.feat) { try { state.feat = await getJSON(`data/race/${f.race_id}.json`); await liveOdds(state.feat); } catch { state.feat = null; } }
+  if (state.race?.trends_file && !state.trends) { try { state.trends = await getJSON(state.race.trends_file); } catch { state.trends = null; } }
   if (h === "strategy" && !state.strat) state.strat = await getJSON("data/strategy.json");
   render();
   window.scrollTo(0, 0);
@@ -146,6 +150,12 @@ function render() {
 function homeView() {
   const idx = state.index;
   // a day with races still to run opens first; the chosen tab is remembered per build
+  const f = idx.featured[0];
+  const hist = `<section style="display:grid;gap:6px">
+      <h2 class="sec">過去の${esc(idx.featured_label || "")}</h2>
+      <div class="history">${idx.history.slice().reverse().map((r) => `<a href="#r${r.race_id}">${r.date.slice(0, 4)}年</a>`).join("")}</div>
+    </section>`;
+  if (!idx.days.length) return `${f ? heroView(f, state.feat) : ""}${hist}`;
   const up = idx.days.findIndex((d) => d.upcoming);
   const sel = Math.min(store.get("day:" + idx.built, up >= 0 ? up : idx.days.length - 1), idx.days.length - 1);
   const day = idx.days[sel];
@@ -160,7 +170,6 @@ function homeView() {
         <div class="rm">${esc(r.start_time ?? "")} ${r.surface}${r.distance}m ${r.n_runners}頭</div></a></td>`;
     }).join("")}</tr>`;
   }
-  const f = idx.featured[0];
   return `
     ${f ? `<a class="next" href="#r${f.race_id}"><span class="sub small">${md(f.date)} ${esc(f.venue)}${f.race_no}R</span>
       <b>${esc(title(f))}${gradeTag(f.grade)}</b>
@@ -171,10 +180,38 @@ function homeView() {
         <thead><tr><th></th>${venues.map((v) => `<th>${esc(v)}</th>`).join("")}</tr></thead>
         <tbody>${rows}</tbody></table></div>
     </div>
-    <section style="display:grid;gap:6px">
-      <h2 class="sec">過去のジャパンカップ</h2>
-      <div class="history">${idx.history.slice().reverse().map((r) => `<a href="#r${r.race_id}">${r.date.slice(0, 4)}年（${esc(r.venue)}）</a>`).join("")}</div>
-    </section>`;
+    ${hist}`;
+}
+
+// Big card for the featured race: countdown, where the card stands, the AI's top five
+function heroView(f, r) {
+  const start = new Date(`${f.date}T${f.start_time || "15:40"}:00+09:00`);
+  const left = start - Date.now();
+  const days = Math.floor(left / 864e5), hours = Math.floor((left % 864e5) / 36e5), mins = Math.floor((left % 36e5) / 6e4);
+  const when = left > 0 ? (days > 0 ? `発走まで あと${days}日${hours}時間` : `発走まで あと${hours}時間${mins}分`) : r && done(r) ? "レース終了" : "発走時刻を過ぎました";
+  const hs = r ? r.horses.filter((h) => h.p_ai != null).sort((a, b) => b.p_ai - a.p_ai) : [];
+  const max = hs[0]?.p_ai || 1;
+  const top = hs.slice(0, 5).map((h, i) => `<li><span class="hm ${i === 0 ? "ai1" : ""}">${AIMARK[i]}</span>
+      <span class="hnm">${h.number ? waku(h.frame, h.number) + " " : ""}${esc(h.name)}<span class="hs"> ${esc(h.jockey ?? "")}</span></span>
+      <span class="hbar"><i style="width:${(h.p_ai / max) * 100}%"></i></span><b>${pct(h.p_ai)}</b></li>`).join("");
+  const stage = r?.stage || [];
+  return `<section class="hero">
+    <a class="hero-head" href="#r${f.race_id}">
+      <span class="hero-date">${ymd(f.date)} ${esc(f.venue)}${f.race_no}R ${esc(f.start_time ?? "")}発走</span>
+      <span class="hero-name">${esc(title(f))}${gradeTag(f.grade)}</span>
+      <span class="hero-cond">${f.surface}${f.distance}m（${esc(f.direction ?? "")}）・${f.n_runners}頭</span>
+      <span class="hero-cd">${when}</span>
+    </a>
+    ${stage.length ? `<ol class="stage">${stage.map((x) => `<li class="${x.done ? "done" : ""}"><b>${esc(x.label)}</b><span>${esc(x.when)}</span></li>`).join("")}</ol>` : ""}
+    ${top ? `<h3 class="hero-sub">AIの予想（勝つ確率）</h3><ol class="hero-top">${top}</ol>` : ""}
+    <div class="hero-links">
+      <a class="btn" href="#r${f.race_id}" data-go="ai">AI予想の詳細</a>
+      ${r?.trends_file ? `<a class="btn" href="#r${f.race_id}" data-go="trend">過去の傾向</a>` : ""}
+      ${r?.replay || r?.theater ? `<a class="btn" href="#r${f.race_id}" data-go="race">▶ レースを見る</a>` : ""}
+      <a class="btn" href="#r${f.race_id}" data-go="card">出馬表・印</a>
+    </div>
+    ${r?.note ? `<p class="small sub" style="margin:0">${r.note}</p>` : ""}
+  </section>`;
 }
 
 // ---------- race ----------
@@ -206,10 +243,11 @@ function raceHead(r) {
 function raceView(r) {
   const tabs = [["card", "出馬表"], ["look", "見どころ"], ["pp", "馬柱"]];
   if (r.has_ai) tabs.push(["ai", "AI予想"]);
+  if (r.trends_file) tabs.push(["trend", "過去の傾向"]);
   tabs.push(["data", "データ"]);
   if (done(r)) tabs.push(["result", "結果"]);
   tabs.push(["bet", "買い目"]);
-  const view = { card: cardView, look: lookView, pp: ppView, ai: aiView, race: theaterView, data: dataView, result: resultView, bet: betView }[state.tab](r);
+  const view = { card: cardView, look: lookView, pp: ppView, ai: aiView, trend: trendView, race: theaterView, data: dataView, result: resultView, bet: betView }[state.tab](r);
   return `${raceNav(r)}${raceHead(r)}
     ${r.note ? `<p class="notice" style="margin:0">※${esc(r.note)}</p>` : ""}
     ${r.replay || r.theater ? `<div class="racebtn"><button type="button" class="btn${state.tab === "race" ? " on" : ""}" data-tab="race">▶ ${r.replay ? "レース再現" : "展開"}を見る</button><span class="small sub">脚質と枠からレースを走らせます</span></div>` : ""}
@@ -477,6 +515,7 @@ function aiView(r) {
   const max = Math.max(...hs.map((h) => Math.max(h.p_ai, h.p_market ?? 0)), 0.01);
   const hasNum = hs.some((h) => h.number), hasOdds = hs.some((h) => h.odds);
   const hasAb = hs.some((h) => h.p_ability != null), hasSim = hs.some((h) => h.sim);
+  const simSame = hasSim && hs.every((h) => !h.sim || Math.abs(h.sim.win - h.p_ai) < 0.002);  // the sim is the AI itself: show only the going columns
   const ev = (h) => (h.odds ? h.p_ai * h.odds : null);
   const rows = hs.map((h, i) => {
     const e = ev(h);
@@ -487,9 +526,10 @@ function aiView(r) {
     ${hasOdds ? `<td class="r nw">${h.odds ?? "–"}<div class="hs">${h.pop ?? "-"}番人気</div></td>` : ""}
     <td class="r nw"><div class="pbar"><span class="tr wide"><i style="width:${(h.p_ai / max) * 100}%"></i></span><b>${pct(h.p_ai)}</b></div>
       ${h.p_market != null ? `<div class="pbar mk"><span class="tr wide"><i style="width:${(h.p_market / max) * 100}%"></i></span><span class="hs">人気 ${pct(h.p_market)}</span></div>` : ""}</td>
-    ${hasSim ? `<td class="r nw">${h.sim ? `<b>${pct(h.sim.win)}</b>${h.sim.win_soft != null ? `<div class="hs">稍重${pct(h.sim.win_soft, 0)}・重${pct(h.sim.win_heavy, 0)}</div>` : ""}` : "–"}</td>` : ""}
+    ${hasSim && simSame ? `<td class="r nw">${h.sim?.win_soft != null ? `${pct(h.sim.win_soft)}<div class="hs">重 ${pct(h.sim.win_heavy)}</div>` : "–"}</td>` : ""}
+    ${hasSim && !simSame ? `<td class="r nw">${h.sim ? `<b>${pct(h.sim.win)}</b>${h.sim.win_soft != null ? `<div class="hs">稍重${pct(h.sim.win_soft, 0)}・重${pct(h.sim.win_heavy, 0)}</div>` : ""}` : "–"}</td>` : ""}
     ${hasAb ? `<td class="r pc">${pct(h.p_ability)}</td>` : ""}
-    ${hasOdds ? `<td class="r nw ${e >= 1.1 ? "sp" : ""}">${e != null ? e.toFixed(2) : "–"}</td>` : ""}
+    ${hasOdds ? `<td class="r nw ${e >= 1.1 ? "sp" : ""}">${e != null ? e.toFixed(2) : "–"}</td>` : `<td class="r nw">${(1 / h.p_ai).toFixed(1)}<span class="hs">倍</span></td>`}
     <td class="r">${pct(h.sim?.place ?? h.p_place ?? h.p_sim_place, 0)}</td>
     <td class="c pc nw"><span class="sp">${pm ? "＋" + pm : ""}</span> <span class="sm">${mm ? "－" + mm : ""}</span></td></tr>`;
   }).join("");
@@ -499,8 +539,63 @@ function aiView(r) {
     ${gap.length ? `過去の走りだけで見たAIと人気の差が大きいのは ${gap.map((h) => `<b>${esc(h.name)}</b>（走りだけ${pct(h.p_ability, 0)}・人気${pct(h.p_market, 0)}）`).join("、")}。` : ""}
     ${r.odds_time ? `<span class="small sub">オッズは${esc(r.odds_time.slice(5, 16).replace("-", "/"))}時点</span>` : ""}
     ${done(r) ? "" : `<button type="button" class="linkbtn" data-tab="bet">買い目タブ</button>に、オッズとAI勝率から見た券種ごとの買い方があります。`}</p>` : ""}
-    <div class="tw"><table class="aitab"><thead><tr><th class="c">印</th>${hasNum ? `<th class="c">番</th>` : ""}<th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">${term("AI勝率")}<div class="hs pc">下段は人気から見た勝率</div></th>${hasSim ? `<th class="r">展開シミュ<div class="hs">${hs.some((h) => h.sim?.win_soft != null) ? "枠順・道悪込み" : "枠順・ペース込み"}</div></th>` : ""}${hasAb ? `<th class="r pc">走りだけ<div class="hs">オッズなしのAI</div></th>` : ""}${hasOdds ? `<th class="r">${term("期待値")}</th>` : ""}<th class="r">${term("3着内率")}</th><th class="c pc">データ</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="small sub" style="margin:0">${r.pipeline ? `AI勝率は、オッズを使わない新しい予想パイプラインの値です。過去の走りから出した基礎能力に、距離・コース・馬場・騎手などの条件適性と調教評価を足し、枠と脚質からの位置取り、ペース、前日までの馬場傾向を入れて、このレースを重馬場で10万回走らせて数えました。下段の「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。「展開シミュ」の下段は、同じ計算を稍重と重でそれぞれ10万回やり直した勝率です（上段と3着内率は重）。${r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、このAI勝率どおりに勝つよう強さを合わせた別のシミュレーターです。` : ""}` : `AI勝率は、オッズを出発点に、過去の走りやペースの有利不利からオッズのずれを直した値です。「走りだけ」はオッズを使わず過去の走りだけで出した勝率で、人気とどれだけ違う見方をしているかの参考です（こちらは本命の的中率が1番人気より低い）。「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。${hasSim ? `「展開シミュ」は勝率を入力に使わず、馬ごとのスタミナ・末脚・脚質と枠順、道悪の得意不得意からレースを稍重と重で各6000回走らせて数えた勝率です（過去350レースの検証で強気すぎた分をならした値）。` : ""}${hasSim ? "3着内率もこのシミュレーションの値です。" : ""}${r.replay ? `<button type="button" class="linkbtn" data-tab="race">レース再現タブ</button>で、このシミュレーションのレースを1回ずつ見られます。` : r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、AI勝率どおりに勝つよう強さを合わせた別のシミュレーターです${hasSim ? "" : "（3着内率はその結果）"}。` : ""}`}データの＋－は出馬表のチェック項目の数です。<a href="#about">計算方法</a></p>`;
+    <div class="tw"><table class="aitab"><thead><tr><th class="c">印</th>${hasNum ? `<th class="c">番</th>` : ""}<th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">${term("AI勝率")}<div class="hs pc">下段は人気から見た勝率</div></th>${hasSim && simSame ? `<th class="r">稍重なら<div class="hs">重なら</div></th>` : ""}${hasSim && !simSame ? `<th class="r">展開シミュ<div class="hs">${hs.some((h) => h.sim?.win_soft != null) ? "枠順・道悪込み" : "枠順・ペース込み"}</div></th>` : ""}${hasAb ? `<th class="r pc">走りだけ<div class="hs">オッズなしのAI</div></th>` : ""}${hasOdds ? `<th class="r">${term("期待値")}</th>` : `<th class="r">${term("適正オッズ")}</th>`}<th class="r">${term("3着内率")}</th><th class="c pc">データ</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${hasOdds ? "" : fairView(r, hs)}
+    <p class="small sub" style="margin:0">${r.ai_note ? r.ai_note + " " : r.pipeline ? `AI勝率は、オッズを使わない新しい予想パイプラインの値です。過去の走りから出した基礎能力に、距離・コース・馬場・騎手などの条件適性と調教評価を足し、枠と脚質からの位置取り、ペース、前日までの馬場傾向を入れて、このレースを重馬場で10万回走らせて数えました。下段の「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。「展開シミュ」の下段は、同じ計算を稍重と重でそれぞれ10万回やり直した勝率です（上段と3着内率は重）。${r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、このAI勝率どおりに勝つよう強さを合わせた別のシミュレーターです。` : ""}` : `AI勝率は、オッズを出発点に、過去の走りやペースの有利不利からオッズのずれを直した値です。「走りだけ」はオッズを使わず過去の走りだけで出した勝率で、人気とどれだけ違う見方をしているかの参考です（こちらは本命の的中率が1番人気より低い）。「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。${hasSim ? `「展開シミュ」は勝率を入力に使わず、馬ごとのスタミナ・末脚・脚質と枠順、道悪の得意不得意からレースを稍重と重で各6000回走らせて数えた勝率です（過去350レースの検証で強気すぎた分をならした値）。` : ""}${hasSim ? "3着内率もこのシミュレーションの値です。" : ""}${r.replay ? `<button type="button" class="linkbtn" data-tab="race">レース再現タブ</button>で、このシミュレーションのレースを1回ずつ見られます。` : r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、AI勝率どおりに勝つよう強さを合わせた別のシミュレーターです${hasSim ? "" : "（3着内率はその結果）"}。` : ""}`}データの＋－は出馬表のチェック項目の数です。<a href="#about">計算方法</a></p>`;
+}
+
+// --- 過去の傾向 (featured race): past runnings grouped by gate, popularity, age...
+function trendView(r) {
+  const T = state.trends;
+  if (!T) return `<p class="sub">傾向データを読み込めませんでした。</p>`;
+  const base = T.base_top3;
+  const tbl = (t) => {
+    const max = Math.max(...t.rows.map((x) => x.rate3), 0.01);
+    return `<section class="blk"><h3>${esc(t.label)}別</h3><div class="tw"><table class="trend"><thead><tr><th></th><th class="r">3着内</th><th class="r">勝ち</th><th class="r">出走</th></tr></thead><tbody>
+    ${t.rows.map((x) => `<tr><td class="nw">${esc(x.key)}</td><td class="r nw"><div class="pbar"><span class="tr wide"><i class="${x.rate3 >= base * 1.3 ? "hi" : x.rate3 <= base * 0.7 ? "lo" : ""}" style="width:${(x.rate3 / max) * 100}%"></i></span><b>${pct(x.rate3, 0)}</b></div></td><td class="r">${x.win}</td><td class="r sub">${x.n}</td></tr>`).join("")}
+    </tbody></table></div></section>`;
+  };
+  const LBL = Object.fromEntries(T.tables.map((t) => [t.key, t.label]));
+  const byName = new Map(r.horses.map((h) => [h.name, h]));
+  const rows = T.runners.slice().sort((a, b) => b.score - a.score || (byName.get(b.name)?.p_ai ?? 0) - (byName.get(a.name)?.p_ai ?? 0)).map((x) => {
+    const h = byName.get(x.name) || {};
+    const chips = x.marks.filter((m) => m.sign).map((m) => `<span class="chip ${m.sign > 0 ? "up" : "dn"}">${m.sign > 0 ? "＋" : "－"}${esc(LBL[m.key])} ${esc(m.value)}<small> ${pct(m.rate3, 0)}</small></span>`).join("");
+    return `<tr><td class="nw">${h.number ? waku(h.frame, h.number) + " " : ""}<b>${esc(x.name)}</b><div class="hs">前走 ${esc(x.prev_race ?? "–")}</div></td>
+      <td class="c nw"><b class="${x.score > 0 ? "sp" : x.score < 0 ? "sm" : ""}">${x.score > 0 ? "+" : ""}${x.score}</b></td><td>${chips || `<span class="sub small">平均的</span>`}</td></tr>`;
+  }).join("");
+  const pod = T.podium.map((p) => `<tr><td class="nw">${p.year}<div class="hs">${esc(p.going ?? "")}</div></td>${p.horses.map((h) => `<td><b>${esc(h.name)}</b><div class="hs">${h.pop ?? "-"}番人気・${h.age}歳・${h.number}番<br>${esc(h.prev)}</div></td>`).join("")}</tr>`).join("");
+  return `<p style="margin:0">${esc(T.years)}の${T.n_races}回の${esc(short(title(r)))}で、3着以内に入った馬の共通点です。全体の3着内率は<b>${pct(base, 0)}</b>で、その1.3倍以上を＋（緑）、0.7倍以下を－（赤）にしています。</p>
+    <section class="blk"><h3>今年の出走馬と過去の傾向</h3>
+    <div class="tw"><table class="trendfit"><thead><tr><th>馬</th><th class="c">合計</th><th>当てはまる傾向（過去の3着内率）</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small sub" style="margin:4px 0 0">馬番は枠順の発表後に入ります。出走が8頭未満の区分は使っていません。過去11回だけの数なので、偶然の偏りも含みます。AI勝率とは別の、昔ながらの「傾向読み」の参考です。</p></section>
+    ${T.tables.map(tbl).join("")}
+    <section class="blk"><h3>過去の1〜3着</h3><div class="tw"><table class="podium"><thead><tr><th>年</th><th>1着</th><th>2着</th><th>3着</th></tr></thead><tbody>${pod}</tbody></table></div>
+    <p class="small sub" style="margin:4px 0 0">前走は「レース名 着順」です。</p></section>`;
+}
+
+// Before the odds are out: the odds at which each bet breaks even on the AI's numbers
+function fairView(r, hs) {
+  if (hs.length < 3) return "";
+  const sum = hs.reduce((a, h) => a + h.p_ai, 0), p = hs.map((h) => h.p_ai / sum), hv = harville(p);
+  const nm = (h) => `${h.number ? waku(h.frame, h.number) + " " : ""}${esc(short(h.name))}`;
+  const pairs = (prob) => Object.entries(prob).map(([k, q]) => { const [i, j] = k.split("|").map(Number); return { a: hs[i], b: hs[j], q }; })
+    .sort((x, y) => y.q - x.q).slice(0, 6);
+  const tri = [];
+  for (let i = 0; i < Math.min(hs.length, 8); i++) for (let j = i + 1; j < Math.min(hs.length, 8); j++) for (let l = j + 1; l < Math.min(hs.length, 8); l++) {
+    let q = 0;
+    for (const [a, b, c] of [[i, j, l], [i, l, j], [j, i, l], [j, l, i], [l, i, j], [l, j, i]]) q += p[a] * p[b] / (1 - p[a]) * p[c] / (1 - p[a] - p[b]);
+    tri.push({ hs: [hs[i], hs[j], hs[l]], q });
+  }
+  tri.sort((x, y) => y.q - x.q);
+  const row = (label, q) => `<tr><td>${label.replace(" ", "<br>")}</td><td class="r">${pct(q)}</td><td class="r"><b>${(1 / q).toFixed(1)}</b>倍</td></tr>`;
+  return `<section class="blk"><h3>オッズが出る前に：この倍率より高ければ買い</h3>
+    <p class="small" style="margin:0 0 4px">「適正オッズ」は当たる確率の逆数で、AIの見立てで損得なしになる倍率です。実際のオッズがこれより高ければ、AIから見て割のいい馬券です。</p>
+    <div class="tw"><table class="mini fair" style="margin:0"><thead><tr><th>買い目</th><th class="r">確率</th><th class="r">適正オッズ</th></tr></thead><tbody>
+    ${pairs(hv.pair2).map((x) => row(`馬連 ${nm(x.a)}・${nm(x.b)}`, x.q)).join("")}
+    ${pairs(hv.pair3).slice(0, 4).map((x) => row(`ワイド ${nm(x.a)}・${nm(x.b)}`, x.q)).join("")}
+    ${tri.slice(0, 5).map((x) => row(`三連複 ${x.hs.map(nm).join("・")}`, x.q)).join("")}
+    </tbody></table></div>
+    <p class="small sub" style="margin:2px 0 0">組み合わせの確率はAI勝率から「1着の馬を除いた残りで2着を決める」計算で出した近似です。</p></section>`;
 }
 
 // If rain turns the track heavy: horses that gain or lose, from the wet-track study
@@ -887,6 +982,8 @@ document.addEventListener("click", (ev) => {
     else F[k] = F[k].includes(sf.dataset.key) ? F[k].filter((x) => x !== sf.dataset.key) : [...F[k], sf.dataset.key];
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
   }
+  const go = t.closest("[data-go]");
+  if (go) state.tab = go.dataset.go;  // the link then opens the race on that tab
   const day = t.closest("[data-day]");
   if (day) { store.set("day:" + state.index.built, Number(day.dataset.day)); return render(); }
   const tab = t.closest("[data-tab]");

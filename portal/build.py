@@ -41,12 +41,15 @@ import build_field  # noqa: E402  (one definition of running style for the site 
 
 # Upcoming race shown before its card is in the database.
 KIKKA = {
-    "race_id": "202605050812", "date": "2026-11-29", "venue": "東京", "race_no": 12,
-    "name": "第46回ジャパンC(GI)", "grade": "G1", "surface": "芝", "distance": 2400,
-    "direction": "左", "course_note": "", "class_text": "3歳以上オープン (国際)(指)(定量)",
+    "race_id": "202606050811", "date": "2026-12-27", "venue": "中山", "race_no": 11,
+    "name": "第71回有馬記念(GI)", "grade": "G1", "surface": "芝", "distance": 2500,
+    "direction": "右", "course_note": "", "class_text": "3歳以上オープン (国際)(指)(定量)",
     "start_time": "15:40",
 }
-FEATURED_KEY = "ジャパンC"
+FEATURED_KEY = "有馬記念"
+# Before the draw the card lists every nominated horse; keep only the ones
+# expected to run (status 出走見込み in the shared entries list).
+ENTRIES = Path("/mnt/project-files/keiba-sim/arima2026/entries.csv")
 
 # Simplified sire lines, keyed by the sire's sire (or the sire itself).
 LINES = {
@@ -774,13 +777,16 @@ def card_entries(card, race_id=KIKKA["race_id"], set_weight=True):
     sys.path.insert(0, str(ROOT.parent))
     from scraper import parse
     e = parse.entries((card / "shutuba.html").read_text(), race_id)
-    ent = pd.DataFrame([h for h in e["horses"] if h.get("number")]).drop_duplicates("number")
+    if any(h.get("number") for h in e["horses"]):
+        ent = pd.DataFrame([h for h in e["horses"] if h.get("number")]).drop_duplicates("number")
+    else:  # before the draw: nominated horses, no numbers yet
+        ent = pd.DataFrame(e["horses"]).drop_duplicates("horse_id")
     if set_weight:
         # all Kikka-sho runners carry the set weight (57kg colts / 55kg fillies);
         # the card's weight column is misread for some rows there, so use the rule
         ent["weight_carried"] = np.where(ent["sex"] == "牝", 55.0, 57.0)
     odds = json.loads((card / "odds.json").read_text()) if (card / "odds.json").exists() else {}
-    key = ent["number"].map(lambda n: f"{int(n):02d}")
+    key = ent["number"].map(lambda n: f"{int(n):02d}" if n == n and n is not None else "")
     win, place = odds.get("win", {}), odds.get("place", {})
     ent["odds"] = key.map(lambda k: float(win[k][0]) if k in win and win[k][0] else np.nan)
     ent["popularity"] = key.map(lambda k: int(win[k][2]) if k in win and win[k][2] else np.nan)
@@ -914,12 +920,13 @@ def main():
                     help="gate-aware race simulation for the featured race (optional)")
     ap.add_argument("--today", default=f"/mnt/project-files/keiba-sim/betting/predictions/{KIKKA['date']}.csv",
                     help="betting model's predictions for the race day of the featured race (optional)")
+    ap.add_argument("--ai-note", default="", help="explanation of the AI win rate shown under the AI table")
     ap.add_argument("--featured-only", action="store_true", help="rebuild only the upcoming race (fast)")
     args = ap.parse_args()
 
     races, df, horses, payouts = load(args.db)
     (OUT / "race").mkdir(parents=True, exist_ok=True)
-    index = {"built": pd.Timestamp.now().strftime("%Y-%m-%d"), "days": [], "featured": [], "history": []}
+    index = {"built": pd.Timestamp.now().strftime("%Y-%m-%d"), "days": [], "featured": [], "history": [], "featured_label": FEATURED_KEY}
 
     # Upcoming: Kikka-sho. Probabilities from the race-replay file (same numbers
     # as the replay); entries and odds from the fetched race card when present.
@@ -927,6 +934,10 @@ def main():
     card = ROOT / "cache" / KIKKA["race_id"]
     if (card / "shutuba.html").exists():
         ent, odds_time = card_entries(card, set_weight=False)
+        if ent["number"].isna().all() and ENTRIES.exists():
+            keep = pd.read_csv(ENTRIES)
+            keep = set(keep.loc[keep["status"].str.startswith("出走見込み"), "horse_name"])
+            ent = ent[ent["horse_name"].isin(keep)].reset_index(drop=True)
         names = list(ent["horse_name"])
         last_run = df[df["horse_id"].isin(ent["horse_id"])].groupby("horse_id").tail(1).set_index("horse_id")
         ent = ent.merge(horses.drop(columns=["name"]), on="horse_id", how="left")
@@ -964,8 +975,19 @@ def main():
     df = df[df["race_id"] != KIKKA["race_id"]]
     kikka = race_payload({**KIKKA, "n_runners": len(ent)}, ent, df, Cutoff(df, date), payouts, preds)
     kikka["note"] = (f"枠順確定。オッズは{odds_time[5:16].replace('-', '/')}時点です（発走までに変わります）。" if odds_time
-                     else "出走予定馬での予想です。枠順とオッズは未確定、騎手は予定または前走の騎手です。")
+                     else "枠順確定。オッズは前日（12/26）の朝から入ります。" if ent["number"].notna().any()
+                     else "出走見込みの16頭での予想です（12/23時点のJRA登録順）。枠順は12/24夕方に発表、騎手は予定です。")
     kikka["odds_time"] = odds_time
+    drawn = bool(ent["number"].notna().any())
+    kikka["stage"] = [
+        {"label": "登録", "when": "12/13", "done": True},
+        {"label": "枠順", "when": "12/24 18:30", "done": drawn},
+        {"label": "オッズ", "when": "12/26 朝", "done": bool(odds_time)},
+        {"label": "発走", "when": "12/27 15:40", "done": False},
+    ]
+    kikka["trends_file"] = "data/arima_trends.json"
+    if args.ai_note:
+        kikka["ai_note"] = args.ai_note
     if (card / "baba.json").exists():
         kikka["baba"] = json.loads((card / "baba.json").read_text())
     if (card / "forecast.json").exists():  # written by hand from weather sites (their APIs are blocked here)
@@ -1008,7 +1030,7 @@ def main():
         return
 
     # Recent race days with full results
-    days = sorted(races["date"].unique())[-args.days:]
+    days = sorted(races["date"].unique())[-args.days:] if args.days else []
     for d in days:
         cut = Cutoff(df, pd.Timestamp(d))
         day = races[races["date"] == d].sort_values(["venue", "race_no"])

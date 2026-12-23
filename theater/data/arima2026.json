@@ -1,0 +1,1242 @@
+{
+ "title": "有馬記念 2026",
+ "date": "2026-12-27",
+ "course": {
+  "venue": "中山",
+  "surface": "芝",
+  "distance": 2500,
+  "note": "",
+  "direction": ""
+ },
+ "going": "良",
+ "pace": {
+  "early": 16.353,
+  "mid": 15.974,
+  "pre": 16.736,
+  "last600": 16.713,
+  "par_time": 152.6
+ },
+ "pace_races": 18,
+ "model": {
+  "source": "arima_field_preds.csv",
+  "column": "勝率(モデル)"
+ },
+ "past": [
+  {
+   "date": "2015-12-27",
+   "going": "良",
+   "time": 153,
+   "first1000": 56.1,
+   "last600": 35,
+   "winner": "ゴールドアクター",
+   "winner_last3f": 34.8,
+   "winner_passing": "3-3-5-3"
+  },
+  {
+   "date": "2016-12-25",
+   "going": "良",
+   "time": 152.6,
+   "first1000": 54.1,
+   "last600": 35.9,
+   "winner": "サトノダイヤモンド",
+   "winner_last3f": 35.5,
+   "winner_passing": "4-3-3-3"
+  },
+  {
+   "date": "2017-12-24",
+   "going": "良",
+   "time": 153.6,
+   "first1000": 54.8,
+   "last600": 35.2,
+   "winner": "キタサンブラック",
+   "winner_last3f": 35.2,
+   "winner_passing": "1-1-1-1"
+  },
+  {
+   "date": "2018-12-23",
+   "going": "稍重",
+   "time": 152.2,
+   "first1000": 54.3,
+   "last600": 36.9,
+   "winner": "ブラストワンピース",
+   "winner_last3f": 35.7,
+   "winner_passing": "6-6-7-4"
+  },
+  {
+   "date": "2019-12-22",
+   "going": "良",
+   "time": 150.5,
+   "first1000": 52.3,
+   "last600": 37.6,
+   "winner": "リスグラシュー",
+   "winner_last3f": 34.7,
+   "winner_passing": "10-10-11-9"
+  },
+  {
+   "date": "2020-12-27",
+   "going": "良",
+   "time": 155,
+   "first1000": 55.8,
+   "last600": 36.6,
+   "winner": "クロノジェネシス",
+   "winner_last3f": 36.2,
+   "winner_passing": "12-12-3-3"
+  },
+  {
+   "date": "2021-12-26",
+   "going": "良",
+   "time": 152,
+   "first1000": 53.2,
+   "last600": 36.7,
+   "winner": "エフフォーリア",
+   "winner_last3f": 35.9,
+   "winner_passing": "9-9-8-5"
+  },
+  {
+   "date": "2022-12-25",
+   "going": "良",
+   "time": 152.4,
+   "first1000": 54.6,
+   "last600": 35.9,
+   "winner": "イクイノックス",
+   "winner_last3f": 35.4,
+   "winner_passing": "8-9-6-3"
+  },
+  {
+   "date": "2023-12-24",
+   "going": "良",
+   "time": 150.9,
+   "first1000": 54.2,
+   "last600": 35.9,
+   "winner": "ドウデュース",
+   "winner_last3f": 34.3,
+   "winner_passing": "13-13-8-3"
+  },
+  {
+   "date": "2024-12-22",
+   "going": "良",
+   "time": 151.8,
+   "first1000": 56.2,
+   "last600": 35.2,
+   "winner": "レガレイラ",
+   "winner_last3f": 34.9,
+   "winner_passing": "6-5-5-3"
+  },
+  {
+   "date": "2025-12-28",
+   "going": "良",
+   "time": 151.5,
+   "first1000": 54,
+   "last600": 35.6,
+   "winner": "ミュージアムマイル",
+   "winner_last3f": 34.6,
+   "winner_passing": "11-11-11-11"
+  }
+ ],
+ "horses": [
+  {
+   "name": "アドマイヤテラ",
+   "jockey": "岩田康",
+   "gate": null,
+   "p_model": 0.0137,
+   "horse_id": "2021105369",
+   "style": 0.481,
+   "move": 0.77,
+   "kick": 0.418,
+   "stamina": 0.558,
+   "going": 0.183,
+   "form_sd": 0.856,
+   "n_long": 7,
+   "n_soft": 2,
+   "recent": [
+    {
+     "date": "2026-08-16",
+     "race": "第62回札幌記念(GII)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 9,
+     "field": 16,
+     "passing": "8-6-2-2",
+     "last3f": 36.1
+    },
+    {
+     "date": "2026-05-03",
+     "race": "第173回天皇賞(春)(GI)",
+     "distance": 3200,
+     "going": "良",
+     "finish": 3,
+     "field": 15,
+     "passing": "12-10-11-10",
+     "last3f": 34.7
+    },
+    {
+     "date": "2026-03-22",
+     "race": "第74回阪神大賞典(GII)",
+     "distance": 3000,
+     "going": "良",
+     "finish": 1,
+     "field": 10,
+     "passing": "6-6-5-3",
+     "last3f": 34.1
+    },
+    {
+     "date": "2025-12-28",
+     "race": "第70回有馬記念(GI)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 11,
+     "field": 16,
+     "passing": "4-4-4-4",
+     "last3f": 36.1
+    },
+    {
+     "date": "2025-10-05",
+     "race": "第60回京都大賞典(GII)",
+     "distance": 2400,
+     "going": "稍重",
+     "finish": 4,
+     "field": 18,
+     "passing": "6-7-6-3",
+     "last3f": 34.8
+    }
+   ],
+   "ability": -0.244
+  },
+  {
+   "name": "ヴェルテンベルク",
+   "jockey": "横山典",
+   "gate": null,
+   "p_model": 0.0045,
+   "horse_id": "2020103060",
+   "style": 0.748,
+   "move": 0.598,
+   "kick": 0.307,
+   "stamina": 0.3,
+   "going": 0.052,
+   "form_sd": 0.837,
+   "n_long": 7,
+   "n_soft": 2,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 14,
+     "field": 18,
+     "passing": "18-18-17-15",
+     "last3f": 35.4
+    },
+    {
+     "date": "2026-10-04",
+     "race": "第61回京都大賞典(GII)",
+     "distance": 2400,
+     "going": "稍重",
+     "finish": 7,
+     "field": 18,
+     "passing": "17-17-16-7",
+     "last3f": 34.9
+    },
+    {
+     "date": "2026-05-03",
+     "race": "第173回天皇賞(春)(GI)",
+     "distance": 3200,
+     "going": "良",
+     "finish": 2,
+     "field": 15,
+     "passing": "15-15-15-12",
+     "last3f": 34.3
+    },
+    {
+     "date": "2026-02-21",
+     "race": "第76回ダイヤモンドS(GIII)",
+     "distance": 3400,
+     "going": "良",
+     "finish": 4,
+     "field": 15,
+     "passing": "11-12-13-12",
+     "last3f": 34.4
+    },
+    {
+     "date": "2025-12-06",
+     "race": "第59回ステイヤーズS(GII)",
+     "distance": 3600,
+     "going": "良",
+     "finish": 6,
+     "field": 14,
+     "passing": "8-8-7-6",
+     "last3f": 34
+    }
+   ],
+   "ability": -0.263
+  },
+  {
+   "name": "エコロディノス",
+   "jockey": "田口",
+   "gate": null,
+   "p_model": 0.0122,
+   "horse_id": "2022105073",
+   "style": 0.213,
+   "move": -0.223,
+   "kick": -1.164,
+   "stamina": 0.565,
+   "going": 0.425,
+   "form_sd": 1.211,
+   "n_long": 3,
+   "n_soft": 2,
+   "recent": [
+    {
+     "date": "2026-10-04",
+     "race": "第61回京都大賞典(GII)",
+     "distance": 2400,
+     "going": "稍重",
+     "finish": 1,
+     "field": 18,
+     "passing": "2-2-2-2",
+     "last3f": 34.9
+    },
+    {
+     "date": "2026-06-28",
+     "race": "第62回函館記念(GIII)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 9,
+     "field": 15,
+     "passing": "4-4-4-2",
+     "last3f": 35.4
+    },
+    {
+     "date": "2026-04-05",
+     "race": "第70回大阪杯(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 15,
+     "field": 15,
+     "passing": "3-3-3-13",
+     "last3f": 45.4
+    },
+    {
+     "date": "2026-02-15",
+     "race": "第119回京都記念(GII)",
+     "distance": 2200,
+     "going": "良",
+     "finish": 3,
+     "field": 12,
+     "passing": "3-3-3-3",
+     "last3f": 34
+    },
+    {
+     "date": "2025-12-14",
+     "race": "オリオンS(3勝)",
+     "distance": 2200,
+     "going": "良",
+     "finish": 1,
+     "field": 15,
+     "passing": "5-5-4-2",
+     "last3f": 35
+    }
+   ],
+   "ability": -0.02
+  },
+  {
+   "name": "クロワデュノール",
+   "jockey": "Ｃデムーロ",
+   "gate": null,
+   "p_model": 0.2153,
+   "horse_id": "2022105102",
+   "style": 0.303,
+   "move": 0.252,
+   "kick": 0.353,
+   "stamina": 0.036,
+   "going": 0.055,
+   "form_sd": 0.6,
+   "n_long": 5,
+   "n_soft": 1,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 5,
+     "field": 18,
+     "passing": "3-3-3-3",
+     "last3f": 35.4
+    },
+    {
+     "date": "2026-11-01",
+     "race": "第174回天皇賞(秋)(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 5,
+     "field": 17,
+     "passing": "6-6-6",
+     "last3f": 34.2
+    },
+    {
+     "date": "2026-06-14",
+     "race": "第67回宝塚記念(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 2,
+     "field": 17,
+     "passing": "5-5-4-3",
+     "last3f": 35.2
+    },
+    {
+     "date": "2026-05-03",
+     "race": "第173回天皇賞(春)(GI)",
+     "distance": 3200,
+     "going": "良",
+     "finish": 1,
+     "field": 15,
+     "passing": "6-5-5-3",
+     "last3f": 34.9
+    },
+    {
+     "date": "2026-04-05",
+     "race": "第70回大阪杯(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 1,
+     "field": 15,
+     "passing": "8-8-6-4",
+     "last3f": 34.9
+    }
+   ],
+   "ability": 0.275
+  },
+  {
+   "name": "コスモキュランダ",
+   "jockey": "丹内",
+   "gate": null,
+   "p_model": 0.0114,
+   "horse_id": "2021106787",
+   "style": 0.209,
+   "move": -0.115,
+   "kick": -1.115,
+   "stamina": 0.006,
+   "going": 0.031,
+   "form_sd": 0.995,
+   "n_long": 6,
+   "n_soft": 2,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 15,
+     "field": 18,
+     "passing": "1-1-1-1",
+     "last3f": 38.1
+    },
+    {
+     "date": "2026-11-01",
+     "race": "第174回天皇賞(秋)(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 9,
+     "field": 17,
+     "passing": "3-3-3",
+     "last3f": 34.7
+    },
+    {
+     "date": "2026-09-20",
+     "race": "第72回産経賞オールカマー(GII)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 11,
+     "field": 13,
+     "passing": "6-6-6-10",
+     "last3f": 41.6
+    },
+    {
+     "date": "2026-06-14",
+     "race": "第67回宝塚記念(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 4,
+     "field": 17,
+     "passing": "1-1-1-1",
+     "last3f": 36.1
+    },
+    {
+     "date": "2026-03-28",
+     "race": "第74回日経賞(GII)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 7,
+     "field": 15,
+     "passing": "4-3-3-3",
+     "last3f": 36.7
+    }
+   ],
+   "ability": 0.089
+  },
+  {
+   "name": "ゴリアット",
+   "jockey": "スミヨン",
+   "gate": null,
+   "p_model": 0.0043,
+   "horse_id": "2020190005",
+   "style": 0.522,
+   "move": 0.44,
+   "kick": 0.143,
+   "stamina": 0,
+   "going": 0,
+   "form_sd": 1,
+   "n_long": 2,
+   "n_soft": 0,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 6,
+     "field": 18,
+     "passing": "9-9-9-9",
+     "last3f": 34.8
+    },
+    {
+     "date": "2024-11-24",
+     "race": "第44回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 6,
+     "field": 14,
+     "passing": "9-3-4-4",
+     "last3f": 33.5
+    }
+   ],
+   "ability": -0.286
+  },
+  {
+   "name": "ジュウリョクピエロ",
+   "jockey": "今村",
+   "gate": null,
+   "p_model": 0.0234,
+   "horse_id": "2023102979",
+   "style": 0.701,
+   "move": 0.131,
+   "kick": 0.749,
+   "stamina": -0.182,
+   "going": -0.324,
+   "form_sd": 1.059,
+   "n_long": 2,
+   "n_soft": 1,
+   "recent": [
+    {
+     "date": "2026-11-15",
+     "race": "第51回エリザベス女王杯(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 11,
+     "field": 18,
+     "passing": "16-16-16-16",
+     "last3f": 33.6
+    },
+    {
+     "date": "2026-05-24",
+     "race": "第87回優駿牝馬(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 1,
+     "field": 18,
+     "passing": "13-12-14-14",
+     "last3f": 33.1
+    },
+    {
+     "date": "2026-04-12",
+     "race": "忘れな草賞(L)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 1,
+     "field": 14,
+     "passing": "14-14-13-9",
+     "last3f": 35.2
+    },
+    {
+     "date": "2026-01-04",
+     "race": "3歳1勝クラス",
+     "distance": 2000,
+     "going": "良",
+     "finish": 1,
+     "field": 7,
+     "passing": "4-4-4-4",
+     "last3f": 34
+    },
+    {
+     "date": "2025-12-20",
+     "race": "ポインセチアS(OP)",
+     "distance": 1800,
+     "going": "良",
+     "finish": 7,
+     "field": 10,
+     "passing": "9-10-10-10",
+     "last3f": 37.2
+    }
+   ],
+   "ability": -0.105
+  },
+  {
+   "name": "スティンガーグラス",
+   "jockey": "マーカンド",
+   "gate": null,
+   "p_model": 0.0198,
+   "horse_id": "2021105829",
+   "style": 0.61,
+   "move": 0.405,
+   "kick": 0.371,
+   "stamina": 0,
+   "going": -0.304,
+   "form_sd": 1.035,
+   "n_long": 8,
+   "n_soft": 3,
+   "recent": [
+    {
+     "date": "2026-06-14",
+     "race": "第67回宝塚記念(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 13,
+     "field": 17,
+     "passing": "17-17-17-17",
+     "last3f": 36.3
+    },
+    {
+     "date": "2026-02-21",
+     "race": "第76回ダイヤモンドS(GIII)",
+     "distance": 3400,
+     "going": "良",
+     "finish": 1,
+     "field": 15,
+     "passing": "6-4-2-1",
+     "last3f": 34.8
+    },
+    {
+     "date": "2025-11-09",
+     "race": "第63回アルゼンチン共和国杯(GII)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 2,
+     "field": 18,
+     "passing": "14-9-9-8",
+     "last3f": 34.2
+    },
+    {
+     "date": "2025-07-27",
+     "race": "札幌日経賞(L)",
+     "distance": 2600,
+     "going": "稍重",
+     "finish": 1,
+     "field": 10,
+     "passing": "6-7-8-8",
+     "last3f": 35.1
+    },
+    {
+     "date": "2025-06-01",
+     "race": "第139回目黒記念(GII)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 11,
+     "field": 17,
+     "passing": "7-9-9-9",
+     "last3f": 35.2
+    }
+   ],
+   "ability": -0.19
+  },
+  {
+   "name": "ダノンデサイル",
+   "jockey": "戸崎圭",
+   "gate": null,
+   "p_model": 0.222,
+   "horse_id": "2021105143",
+   "style": 0.54,
+   "move": -0.086,
+   "kick": 0.832,
+   "stamina": -0.088,
+   "going": -0.023,
+   "form_sd": 0.6,
+   "n_long": 6,
+   "n_soft": 1,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 3,
+     "field": 18,
+     "passing": "11-13-13-13",
+     "last3f": 34
+    },
+    {
+     "date": "2026-11-01",
+     "race": "第174回天皇賞(秋)(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 1,
+     "field": 17,
+     "passing": "14-16-16",
+     "last3f": 32.9
+    },
+    {
+     "date": "2026-06-14",
+     "race": "第67回宝塚記念(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 3,
+     "field": 17,
+     "passing": "11-12-12-9",
+     "last3f": 35
+    },
+    {
+     "date": "2026-04-05",
+     "race": "第70回大阪杯(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 3,
+     "field": 15,
+     "passing": "6-6-6-7",
+     "last3f": 34.9
+    },
+    {
+     "date": "2025-12-28",
+     "race": "第70回有馬記念(GI)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 3,
+     "field": 16,
+     "passing": "9-9-8-7",
+     "last3f": 35
+    }
+   ],
+   "ability": 0.267
+  },
+  {
+   "name": "バステール",
+   "jockey": "川田",
+   "gate": null,
+   "p_model": 0.0722,
+   "horse_id": "2023107247",
+   "style": 0.796,
+   "move": 0.794,
+   "kick": 0.495,
+   "stamina": -0.123,
+   "going": -0.436,
+   "form_sd": 1.063,
+   "n_long": 3,
+   "n_soft": 1,
+   "recent": [
+    {
+     "date": "2026-10-25",
+     "race": "第87回菊花賞(GI)",
+     "distance": 3000,
+     "going": "良",
+     "finish": 2,
+     "field": 18,
+     "passing": "16-16-16-12",
+     "last3f": 34.9
+    },
+    {
+     "date": "2026-09-13",
+     "race": "第80回朝日セントライト記念(GII)",
+     "distance": 2200,
+     "going": "稍重",
+     "finish": 13,
+     "field": 16,
+     "passing": "15-15-14-15",
+     "last3f": 34.3
+    },
+    {
+     "date": "2026-05-31",
+     "race": "第93回東京優駿(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 3,
+     "field": 18,
+     "passing": "18-18-2-2",
+     "last3f": 34
+    },
+    {
+     "date": "2026-04-19",
+     "race": "第86回皐月賞(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 11,
+     "field": 18,
+     "passing": "18-18-18-17",
+     "last3f": 33.6
+    },
+    {
+     "date": "2026-03-08",
+     "race": "第63回報知弥生ディープ記念(GII)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 1,
+     "field": 10,
+     "passing": "9-9-8-8",
+     "last3f": 34.9
+    }
+   ],
+   "ability": -0.06
+  },
+  {
+   "name": "ファミリータイム",
+   "jockey": "菅原明",
+   "gate": null,
+   "p_model": 0.0228,
+   "horse_id": "2021100651",
+   "style": 0.3,
+   "move": -0.348,
+   "kick": -0.069,
+   "stamina": 0.094,
+   "going": -0.273,
+   "form_sd": 1.122,
+   "n_long": 7,
+   "n_soft": 2,
+   "recent": [
+    {
+     "date": "2026-11-08",
+     "race": "第64回アルゼンチン共和国杯(GII)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 1,
+     "field": 18,
+     "passing": "4-4-4-4",
+     "last3f": 33.9
+    },
+    {
+     "date": "2026-10-04",
+     "race": "第61回京都大賞典(GII)",
+     "distance": 2400,
+     "going": "稍重",
+     "finish": 12,
+     "field": 18,
+     "passing": "8-8-11-12",
+     "last3f": 35.1
+    },
+    {
+     "date": "2026-06-14",
+     "race": "第67回宝塚記念(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 6,
+     "field": 17,
+     "passing": "9-9-8-7",
+     "last3f": 36.1
+    },
+    {
+     "date": "2026-03-22",
+     "race": "第74回阪神大賞典(GII)",
+     "distance": 3000,
+     "going": "良",
+     "finish": 9,
+     "field": 10,
+     "passing": "2-2-2-8",
+     "last3f": 36.3
+    },
+    {
+     "date": "2026-01-18",
+     "race": "第73回日経新春杯(GII)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 2,
+     "field": 13,
+     "passing": "1-1-1-1",
+     "last3f": 34.4
+    }
+   ],
+   "ability": -0.024
+  },
+  {
+   "name": "ヘデントール",
+   "jockey": "プーシャン",
+   "gate": null,
+   "p_model": 0.0369,
+   "horse_id": "2021105521",
+   "style": 0.622,
+   "move": 0.271,
+   "kick": 0.746,
+   "stamina": 0,
+   "going": 0.029,
+   "form_sd": 0.782,
+   "n_long": 8,
+   "n_soft": 1,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 8,
+     "field": 18,
+     "passing": "13-12-11-11",
+     "last3f": 34.6
+    },
+    {
+     "date": "2026-10-04",
+     "race": "第61回京都大賞典(GII)",
+     "distance": 2400,
+     "going": "稍重",
+     "finish": 5,
+     "field": 18,
+     "passing": "14-14-15-17",
+     "last3f": 34.2
+    },
+    {
+     "date": "2026-05-03",
+     "race": "第173回天皇賞(春)(GI)",
+     "distance": 3200,
+     "going": "良",
+     "finish": 5,
+     "field": 15,
+     "passing": "9-9-9-8",
+     "last3f": 35.1
+    },
+    {
+     "date": "2026-02-15",
+     "race": "第119回京都記念(GII)",
+     "distance": 2200,
+     "going": "良",
+     "finish": 8,
+     "field": 12,
+     "passing": "11-11-11-11",
+     "last3f": 33.6
+    },
+    {
+     "date": "2025-05-04",
+     "race": "第171回天皇賞(春)(GI)",
+     "distance": 3200,
+     "going": "良",
+     "finish": 1,
+     "field": 15,
+     "passing": "6-7-6-5",
+     "last3f": 35.3
+    }
+   ],
+   "ability": -0.066
+  },
+  {
+   "name": "マスカレードボール",
+   "jockey": "ルメール",
+   "gate": null,
+   "p_model": 0.0767,
+   "horse_id": "2022105519",
+   "style": 0.523,
+   "move": 0.111,
+   "kick": 0.47,
+   "stamina": 0.234,
+   "going": 0,
+   "form_sd": 0.853,
+   "n_long": 3,
+   "n_soft": 0,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 4,
+     "field": 18,
+     "passing": "6-6-6-5",
+     "last3f": 35.1
+    },
+    {
+     "date": "2026-11-01",
+     "race": "第174回天皇賞(秋)(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 11,
+     "field": 17,
+     "passing": "14-14-14",
+     "last3f": 34.2
+    },
+    {
+     "date": "2025-11-30",
+     "race": "第45回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 2,
+     "field": 16,
+     "passing": "10-8-9-9",
+     "last3f": 33.4
+    },
+    {
+     "date": "2025-11-02",
+     "race": "第172回天皇賞(秋)(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 1,
+     "field": 14,
+     "passing": "9-6-8",
+     "last3f": 32.3
+    },
+    {
+     "date": "2025-06-01",
+     "race": "第92回東京優駿(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 2,
+     "field": 18,
+     "passing": "8-8-7-7",
+     "last3f": 33.7
+    }
+   ],
+   "ability": 0.053
+  },
+  {
+   "name": "メイショウタバル",
+   "jockey": "武豊",
+   "gate": null,
+   "p_model": 0.0896,
+   "horse_id": "2021103272",
+   "style": 0.127,
+   "move": -0.05,
+   "kick": -0.44,
+   "stamina": -0.364,
+   "going": 0.515,
+   "form_sd": 1.213,
+   "n_long": 6,
+   "n_soft": 2,
+   "recent": [
+    {
+     "date": "2026-11-29",
+     "race": "第46回ジャパンC(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 11,
+     "field": 18,
+     "passing": "2-2-2-2",
+     "last3f": 36.4
+    },
+    {
+     "date": "2026-06-14",
+     "race": "第67回宝塚記念(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 1,
+     "field": 17,
+     "passing": "2-2-2-2",
+     "last3f": 35.3
+    },
+    {
+     "date": "2026-04-05",
+     "race": "第70回大阪杯(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 2,
+     "field": 15,
+     "passing": "1-1-1-1",
+     "last3f": 35.6
+    },
+    {
+     "date": "2025-12-28",
+     "race": "第70回有馬記念(GI)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 13,
+     "field": 16,
+     "passing": "2-2-1-1",
+     "last3f": 36.7
+    },
+    {
+     "date": "2025-11-02",
+     "race": "第172回天皇賞(秋)(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 6,
+     "field": 14,
+     "passing": "1-1-1",
+     "last3f": 33.1
+    }
+   ],
+   "ability": 0.34
+  },
+  {
+   "name": "レガレイラ",
+   "jockey": "岩田望",
+   "gate": null,
+   "p_model": 0.0852,
+   "horse_id": "2021105898",
+   "style": 0.519,
+   "move": 0.26,
+   "kick": 0.444,
+   "stamina": -0.153,
+   "going": -0.315,
+   "form_sd": 0.736,
+   "n_long": 7,
+   "n_soft": 3,
+   "recent": [
+    {
+     "date": "2026-11-01",
+     "race": "第174回天皇賞(秋)(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 3,
+     "field": 17,
+     "passing": "10-9-10",
+     "last3f": 33.8
+    },
+    {
+     "date": "2026-09-20",
+     "race": "第72回産経賞オールカマー(GII)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 4,
+     "field": 13,
+     "passing": "3-5-3-3",
+     "last3f": 37.3
+    },
+    {
+     "date": "2026-06-14",
+     "race": "第67回宝塚記念(GI)",
+     "distance": 2200,
+     "going": "重",
+     "finish": 7,
+     "field": 17,
+     "passing": "11-12-10-9",
+     "last3f": 35.9
+    },
+    {
+     "date": "2025-12-28",
+     "race": "第70回有馬記念(GI)",
+     "distance": 2500,
+     "going": "良",
+     "finish": 4,
+     "field": 16,
+     "passing": "14-14-15-12",
+     "last3f": 34.6
+    },
+    {
+     "date": "2025-11-16",
+     "race": "第50回エリザベス女王杯(GI)",
+     "distance": 2200,
+     "going": "良",
+     "finish": 1,
+     "field": 16,
+     "passing": "9-10-10-8",
+     "last3f": 34.2
+    }
+   ],
+   "ability": 0.105
+  },
+  {
+   "name": "ロブチェン",
+   "jockey": "松山",
+   "gate": null,
+   "p_model": 0.0899,
+   "horse_id": "2023107089",
+   "style": 0.41,
+   "move": 0.41,
+   "kick": 0.183,
+   "stamina": -0.295,
+   "going": 0.157,
+   "form_sd": 0.955,
+   "n_long": 3,
+   "n_soft": 1,
+   "recent": [
+    {
+     "date": "2026-10-25",
+     "race": "第87回菊花賞(GI)",
+     "distance": 3000,
+     "going": "良",
+     "finish": 14,
+     "field": 18,
+     "passing": "12-12-8-5",
+     "last3f": 36.7
+    },
+    {
+     "date": "2026-09-21",
+     "race": "第74回神戸新聞杯(GII)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 1,
+     "field": 11,
+     "passing": "5-7-8-4",
+     "last3f": 33.8
+    },
+    {
+     "date": "2026-05-31",
+     "race": "第93回東京優駿(GI)",
+     "distance": 2400,
+     "going": "良",
+     "finish": 1,
+     "field": 18,
+     "passing": "9-10-9-8",
+     "last3f": 33.2
+    },
+    {
+     "date": "2026-04-19",
+     "race": "第86回皐月賞(GI)",
+     "distance": 2000,
+     "going": "良",
+     "finish": 1,
+     "field": 18,
+     "passing": "1-1-1-1",
+     "last3f": 34.2
+    },
+    {
+     "date": "2026-02-15",
+     "race": "第60回共同通信杯(GIII)",
+     "distance": 1800,
+     "going": "良",
+     "finish": 3,
+     "field": 9,
+     "passing": "4-4-4",
+     "last3f": 33.4
+    }
+   ],
+   "ability": 0.128
+  }
+ ],
+ "speed_scale": 1.0069389875589263,
+ "calibration": {
+  "races_per_round": 4000,
+  "rounds": 16,
+  "check_races": 8000,
+  "median_win_time": 152.6,
+  "par_time": 152.6,
+  "mean_gap": 0.0021,
+  "largest_gap": 0.0056,
+  "win": [
+   0.0113,
+   0.0041,
+   0.0133,
+   0.211,
+   0.0111,
+   0.0048,
+   0.0266,
+   0.0185,
+   0.2205,
+   0.0745,
+   0.0216,
+   0.0404,
+   0.0783,
+   0.0929,
+   0.0796,
+   0.0916
+  ],
+  "place": [
+   0.0584,
+   0.0288,
+   0.0503,
+   0.5081,
+   0.0574,
+   0.0231,
+   0.0935,
+   0.0784,
+   0.5644,
+   0.2011,
+   0.09,
+   0.1709,
+   0.2641,
+   0.2459,
+   0.2959,
+   0.2699
+  ]
+ }
+}
