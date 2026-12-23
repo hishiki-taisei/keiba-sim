@@ -542,7 +542,7 @@ function aiView(r) {
     ${hasSim && simSame ? `<td class="r nw">${h.sim?.win_soft != null ? `${pct(h.sim.win_soft)}<div class="hs">重 ${pct(h.sim.win_heavy)}</div>` : "–"}</td>` : ""}
     ${hasSim && !simSame ? `<td class="r nw">${h.sim ? `<b>${pct(h.sim.win)}</b>${h.sim.win_soft != null ? `<div class="hs pc">稍重${pct(h.sim.win_soft, 0)}・重${pct(h.sim.win_heavy, 0)}</div>` : ""}` : "–"}</td>` : ""}
     ${hasAb ? `<td class="r pc">${pct(h.p_ability)}</td>` : ""}
-    ${hasOdds ? `<td class="r nw ${e >= 1.1 ? "sp" : ""}">${e != null ? e.toFixed(2) : "–"}</td>` : `<td class="r nw">${(1 / h.p_ai).toFixed(1)}<span class="hs">倍</span></td>`}
+    ${hasOdds ? `<td class="r nw ${e >= 1.1 ? "sp" : ""}">${e != null ? e.toFixed(2) : "–"}</td>` : `<td class="r nw pc">${(1 / h.p_ai).toFixed(1)}<span class="hs">倍</span></td>`}
     <td class="r">${pct(h.p_top3 ?? h.sim?.place ?? h.p_place ?? h.p_sim_place, 0)}</td>
     <td class="c pc nw"><span class="sp">${pm ? "＋" + pm : ""}</span> <span class="sm">${mm ? "－" + mm : ""}</span></td></tr>`;
   }).join("");
@@ -552,7 +552,7 @@ function aiView(r) {
     ${gap.length ? `過去の走りだけで見たAIと人気の差が大きいのは ${gap.map((h) => `<b>${esc(h.name)}</b>（走りだけ${pct(h.p_ability, 0)}・人気${pct(h.p_market, 0)}）`).join("、")}。` : ""}
     ${r.odds_time ? `<span class="small sub">オッズは${esc(r.odds_time.slice(5, 16).replace("-", "/"))}時点</span>` : ""}
     ${done(r) ? "" : `<button type="button" class="linkbtn" data-tab="bet">買い目タブ</button>に、オッズとAI勝率から見た券種ごとの買い方があります。`}</p>` : ""}
-    <div class="tw"><table class="aitab"><thead><tr><th class="c">印</th>${hasNum ? `<th class="c">番</th>` : ""}<th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">${term("AI勝率")}<div class="hs pc">下段は人気から見た勝率</div></th>${hasSim && simSame ? `<th class="r">稍重なら<div class="hs">重なら</div></th>` : ""}${hasSim && !simSame ? `<th class="r">${r.ai_note ? "展開シミュ<div class=\"hs\">別のAI</div>" : `展開シミュ<div class="hs">${hs.some((h) => h.sim?.win_soft != null) ? "枠順・道悪込み" : "枠順・ペース込み"}</div>`}</th>` : ""}${hasAb ? `<th class="r pc">走りだけ<div class="hs">オッズなしのAI</div></th>` : ""}${hasOdds ? `<th class="r">${term("期待値")}</th>` : `<th class="r">${term("適正オッズ")}</th>`}<th class="r">${term("3着内率")}</th><th class="c pc">データ</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tw"><table class="aitab"><thead><tr><th class="c">印</th>${hasNum ? `<th class="c">番</th>` : ""}<th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">${term("AI勝率")}<div class="hs pc">下段は人気から見た勝率</div></th>${hasSim && simSame ? `<th class="r">稍重なら<div class="hs">重なら</div></th>` : ""}${hasSim && !simSame ? `<th class="r">${r.ai_note ? "展開シミュ<div class=\"hs\">別のAI</div>" : `展開シミュ<div class="hs">${hs.some((h) => h.sim?.win_soft != null) ? "枠順・道悪込み" : "枠順・ペース込み"}</div>`}</th>` : ""}${hasAb ? `<th class="r pc">走りだけ<div class="hs">オッズなしのAI</div></th>` : ""}${hasOdds ? `<th class="r">${term("期待値")}</th>` : `<th class="r pc">${term("適正オッズ")}</th>`}<th class="r">${term("3着内率")}</th><th class="c pc">データ</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${consensusView(r, hs)}
     ${outlookView(r, hs)}
     ${hasOdds ? "" : fairView(r, hs)}

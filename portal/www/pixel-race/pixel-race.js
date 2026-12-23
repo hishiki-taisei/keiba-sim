@@ -30,7 +30,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width
 .hud{position:absolute;inset:0;pointer-events:none;font-variant-numeric:tabular-nums;line-height:1.2}
 .chip{position:absolute;background:rgba(10,8,16,.78);border:2px solid #000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
   padding:3px 7px;font-weight:700;font-size:13px;border-radius:3px}
-.chip.rem{left:6px;top:6px}.chip.lead{left:6px;top:38px;font-size:12px;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip.lead:empty{display:none}.chip.clock{right:6px;top:6px}
+.chip.rem{left:6px;top:6px}.chip.lead{left:6px;top:38px;font-size:12px;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip.lead:empty{display:none}.chip.gauge{left:6px;top:66px;width:96px;height:12px;padding:2px}.chip.gauge i{display:block;height:100%;background:linear-gradient(90deg,#ff6a4d,#ffcc4d 40%,#7ee07a);border-radius:1px}.chip.gauge::after{content:'余力';white-space:nowrap;position:absolute;left:100px;top:-2px;font-size:10px;color:#fff;text-shadow:0 0 2px #000}.chip[hidden]{display:none}.chip.clock{right:6px;top:6px}
 .chip small{font-size:10px;color:var(--muted);font-weight:600;margin-right:3px}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s}
 .call{min-height:44px;padding:8px 12px;font-size:15px;font-weight:700;background:#0c0b11;border-top:2px solid var(--line);
@@ -100,20 +100,21 @@ class PixelRace extends HTMLElement {
       <div class="stage"><canvas></canvas><div class="hud">
         <div class="chip rem"><small>残り</small><span class="remv">—</span></div>
         <div class="chip clock"><span class="clk">0:00.0</span></div>
-        <div class="chip lead"></div><div class="flash"></div></div></div>
+        <div class="chip lead"></div><div class="chip gauge" hidden><i></i></div><div class="flash"></div></div></div>
       <div class="call"><span class="mic">実況</span><span class="callv">スタートを待っています</span></div>
       <div class="ctrl">
         <button class="main play">▶ スタート</button>
         <button class="again">もう一回</button>
         <button class="spd">×2</button>
         <button class="skip">直線へ</button>
+        <button class="replay" hidden>直線をもう一度</button>
         <span class="grow"></span>
         <select class="pace" aria-label="ペース"><option value="auto">ペース おまかせ</option><option value="slow">スロー</option><option value="mid">平均</option><option value="fast">ハイ</option></select>
         <select class="going" aria-label="馬場"><option>良</option><option>稍重</option><option>重</option><option>不良</option></select>
         <button class="snd" aria-pressed="false">🔈</button>
       </div>
       <div class="sec res"><h3>このレースの結果</h3><table class="restab"></table></div>
-      <div class="sec"><h3>出走馬　<span class="note">行をタップするとカメラがその馬を追います</span></h3><table class="card"></table></div>
+      <div class="sec"><h3>出走馬　<span class="note">行か画面の馬をタップするとカメラがその馬を追います</span></h3><table class="card"></table></div>
       <div class="sec"><h3>まとめて走らせる</h3>
         <div class="ctrl" style="padding:0 0 8px;background:none"><button class="tal">1000回走らせる</button><span class="note tnote" style="align-self:center"></span></div>
         <div class="prog"><i></i></div><div class="tout"></div></div>
@@ -128,12 +129,26 @@ class PixelRace extends HTMLElement {
     $(".again").onclick = () => { this.seed = (this.seed * 7 + 13) % 1e6; this.newRace(true); };
     $(".spd").onclick = () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1; $(".spd").textContent = "×" + this.speed; };
     $(".skip").onclick = () => this.skipToStraight();
+    $(".replay").onclick = () => { this.events.forEach(e => { e.done = e.t < this.tNow - 99; }); this.freezeUntil = 0; this.skipToStraight(); };
     $(".pace").onchange = (e) => { this.paceSel = e.target.value; this.newRace(false); };
     $(".going").onchange = (e) => { this.goingSel = e.target.value; this.newRace(false); };
     $(".snd").onclick = () => { this.sound = !this.sound; $(".snd").setAttribute("aria-pressed", this.sound); $(".snd").textContent = this.sound ? "🔊" : "🔈"; if (this.sound) this.audio(); };
     $(".tal").onclick = () => this.runTally();
     this.canvas = $("canvas");
     this.ctx = this.canvas.getContext("2d");
+    // tap a horse on screen to follow it; tap empty turf to go back to the leaders
+    this.canvas.addEventListener("click", (ev) => {
+      const r = this.canvas.getBoundingClientRect();
+      const x = (ev.clientX - r.left) * this.W / r.width, y = (ev.clientY - r.top) * this.H / r.height;
+      let best = -1, bd = 1e9;
+      for (const [i, sx, sy] of this.onScreen || []) {
+        const d = Math.hypot(sx - x, sy - y);
+        if (d < bd) { bd = d; best = i; }
+      }
+      this.follow = bd < SW * 0.7 && best !== this.follow ? best : -1;
+      this.renderCard();
+      this.say(this.follow >= 0 ? `カメラは${this._field.horses[this.follow].name}を追います` : "カメラは先頭集団を追います");
+    });
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe($(".stage"));
     this.renderCard();
@@ -186,8 +201,8 @@ class PixelRace extends HTMLElement {
     if (!this.sprites) this.makeSprites();
     this.tNow = -PRE_ROLL; this.phase = new Float64Array(f.horses.length).map(() => Math.random());
     this.camS = 0; this.calls = []; this.lastCall = -99; this.events = this.makeEvents(); this.flashDone = false;
-    this.particles = [];
-    this.$(".res").classList.remove("on");
+    this.particles = []; this.photo = false; this.freezeUntil = 0;
+    this.$(".res").classList.remove("on"); this.$(".replay").hidden = true;
     this.say("各馬ゲートに収まりました");
     this.playing = autoplay;
     this.$(".play").textContent = autoplay ? "❚❚ 一時停止" : "▶ スタート";
@@ -196,7 +211,7 @@ class PixelRace extends HTMLElement {
     this.last = performance.now();
     const loop = (now) => {
       const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
-      if (this.playing) this.step(dt * this.speed);
+      if (this.playing) this.step(dt * this.speed * this.slowmo());
       // hoofbeats while the race is on
       if (this.sound && this.ac && this.playing && this.tNow > 0 && this.tNow < this.race.time[this.race.order[0]] + 2) {
         this._hoof = (this._hoof || 0) + dt;
@@ -229,6 +244,15 @@ class PixelRace extends HTMLElement {
 
   get endT() { return this.race.trace.s.length * DT; }
 
+  // the last few seconds before the winner hits the line run at normal speed
+  // (or slower for a close finish), like a broadcast slow-motion
+  slowmo() {
+    const r = this.race, tw = r.time[r.order[0]], close = r.time[r.order[1]] - tw < 0.12;
+    if (this.tNow > tw - (close ? 2.5 : 1.5) && this.tNow < tw + 0.3) return (close ? 0.45 : 1) / this.speed;
+    if (this.freezeUntil && performance.now() < this.freezeUntil) return 0;
+    return 1;
+  }
+
   step(dt) {
     const prev = this.tNow;
     this.tNow = Math.min(this.endT - DT, this.tNow + dt);
@@ -237,6 +261,7 @@ class PixelRace extends HTMLElement {
       this.playing = false;
       this.$(".play").textContent = "▶ もう一回";
       this.finishedShown = true;
+      this.$(".replay").hidden = false;
     }
   }
 
@@ -257,8 +282,10 @@ class PixelRace extends HTMLElement {
     const lead = st.s[order[0]];
     if (t <= 0.5) return viewM * 0.25;
     if (D - lead < 450) {
+      // the straight: the leader about three quarters of the way to the front
+      // edge, the next two in view; after the line, follow the winner out
       const top = (st.s[order[0]] + st.s[order[1]] + st.s[order[2]]) / 3;
-      return Math.min(top + viewM * 0.12, D + viewM * 0.2);
+      return Math.max(top, lead - viewM * 0.27);
     }
     const mid = st.s[order[Math.min(H - 1, 5)]];
     return Math.max(lead - viewM * 0.3, (lead + mid) / 2);
@@ -267,6 +294,12 @@ class PixelRace extends HTMLElement {
   // screen rows below the inside rail for y metres off it: the inner few metres, where most of
   // the running is, get the most room; the outside of a full gate still fits
   latY(y) { return (this.trackBot - this.trackTop - 6) * (1 - Math.exp(-y / 4.5)) / (1 - Math.exp(-18 / 4.5)); }
+  // ground offset in pixels at distance s: the hills, and in a bend the
+  // track curving away from the camera at both sides of the screen
+  gOff(s, groundAt) {
+    const u = (this.sx(s) - this.W / 2) / (this.W / 2);
+    return this.groundY(s) - groundAt * 0.6 - (this.bendAmt || 0) * 9 * u * u;
+  }
   sx(s) { return Math.round(this.W / 2 + this.runDir * (s - this.camS) * PXM); }
   groundY(s) { return -EXAG * this.course.elevation(Math.max(0, Math.min(this.course.distance + 300, s))); }
 
@@ -287,19 +320,21 @@ class PixelRace extends HTMLElement {
       for (let x = -off; x < W; x += sc.TW) ctx.drawImage(layer, Math.round(x), y);
     };
     const groundAt = this.groundY(cam);
+    const inBend = this.course.inBend(Math.min(D - 1, Math.max(0, cam))) ? 1 : 0;
+    this.bendAmt = (this.bendAmt ?? 0) + (inBend - (this.bendAmt ?? 0)) * Math.min(1, dtc * 1.5);
     // sky and scenery
     ctx.drawImage(sc.sky, 0, 0);
     scroll(sc.clouds, 0.02, 0);
     scroll(sc.far, 0.06, 0);
     // the stand-side straight shows the infield; elsewhere the far side
-    const homeView = this.course.inHomeStraight(Math.max(0, cam)) || (cam < 60 && this.course.inHomeStraight(60));
+    const homeView = this.course.inHomeStraight(Math.min(D - 1, Math.max(0, cam))) || (cam < 60 && this.course.inHomeStraight(60));
     if (homeView !== this._homeView) { this._homeView = homeView; this._wipe = t; }
     scroll(homeView ? sc.mid : sc.back, 0.35, sc.horizon - 10);
     // inside rail band and turf, following the ground's rise
     const top = this.trackTop, bot = this.trackBot;
     for (let x = 0; x < W; x++) {
       const s = cam + this.runDir * (x - W / 2) / PXM;
-      const g = Math.round(this.groundY(s) - groundAt * 0.6);
+      const g = Math.round(this.gOff(s, groundAt));
       const stripe = Math.floor(((s % 12) + 12) % 12 / 6);
       ctx.fillStyle = pal.turf[stripe];
       ctx.fillRect(x, top - 4 + g, 1, bot - top + 14 - g);
@@ -308,7 +343,7 @@ class PixelRace extends HTMLElement {
     }
     // finish line
     if (Math.abs(D - cam) * PXM < W) {
-      const x = this.sx(D), g = Math.round(this.groundY(D) - groundAt * 0.6);
+      const x = this.sx(D), g = Math.round(this.gOff(D, groundAt));
       ctx.fillStyle = "#ffffff"; ctx.fillRect(x, top + g - 2, 1, bot - top + 12);
     }
     // inside rail and its posts, furlong poles
@@ -319,11 +354,11 @@ class PixelRace extends HTMLElement {
     // horses, far (inside) first
     const ord = Array.from({ length: N }, (_, i) => i).sort((a, b) => st.y[a] - st.y[b]);
     const dtA = Math.max(0, t - (this._animT ?? t)); this._animT = t;
-    const shadows = [];
+    const shadows = []; this.onScreen = [];
     for (const i of ord) {
       const s = st.s[i], x = this.sx(s);
       if (x < -SW || x > W + SW) continue;
-      const gy = Math.round(top + 3 + this.latY(st.y[i]) + this.groundY(s) - groundAt * 0.6);
+      const gy = Math.round(top + 3 + this.latY(st.y[i]) + this.gOff(s, groundAt));
       shadows.push([x, gy]);
     }
     ctx.fillStyle = "rgba(0,0,0,0.22)";
@@ -334,14 +369,15 @@ class PixelRace extends HTMLElement {
       const v = st.v[i];
       this.phase[i] = (this.phase[i] + v * dtA / STRIDE) % 1;
       const fr = t <= 0 ? 0 : Math.floor(this.phase[i] * FRAMES) % FRAMES;
-      const gy = Math.round(top + 3 + this.latY(st.y[i]) + this.groundY(s) - groundAt * 0.6);
+      const gy = Math.round(top + 3 + this.latY(st.y[i]) + this.gOff(s, groundAt));
       const D2 = D - s;
       const whip = st.k[i] && D2 < 420 && D2 > -5;
       const set = whip ? this.sprites[i].whip : this.sprites[i].run;
       ctx.drawImage(set[t <= 0 ? 0 : fr], x - SW / 2, gy - GROUND);
+      this.onScreen.push([i, x, gy - GROUND + SH / 2]);
       if (i === this.follow) this.drawMarker(x, gy - GROUND - 4);
       // kicked-up turf
-      if (v > 12 && Math.random() < 0.25 * dtA * 60) this.particles.push({ x: s - this.runDir * 0, y: gy, s: s - 2.2, h: 0, vh: 20 + Math.random() * 25, vs: -2 - Math.random() * 3, life: 0.5, c: Math.random() < 0.5 ? pal.turfDark : "#6b4a2a" });
+      if (v > 12 && Math.random() < 0.25 * dtA * 60) this.particles.push({ x: s - this.runDir * 0, y: gy, s: s - 2.2, h: 0, vh: 20 + Math.random() * 25, vs: -2 - Math.random() * 3, life: 0.5, c: this.rain ? (Math.random() < 0.5 ? "#c8d8f0" : "#6a7a8a") : Math.random() < 0.5 ? pal.turfDark : "#6b4a2a" });
     }
     if (t < 8 && Math.abs(cam) * PXM < W + 40) this.drawGate(t, groundAt);
     // particles
@@ -358,7 +394,7 @@ class PixelRace extends HTMLElement {
     const off = (((this.runDir * -cam * PXM * 1.4) % sc.TW) + sc.TW) % sc.TW;
     for (let x = -off; x < W; x += sc.TW) ctx.drawImage(sc.crowd, Math.round(x), cy + (this.excite(t) && (Math.floor(t * 6) & 1) ? -1 : 0));
     // a quick wipe when the camera switches
-    if (this._wipe != null && t - this._wipe < 0.35 && t > 0.5) {
+    if (this._wipe != null && t >= this._wipe && t - this._wipe < 0.35 && t > 0.5) {
       const k = (t - this._wipe) / 0.35;
       ctx.fillStyle = "#000"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, Math.round(4 * (1 - k)));
     }
@@ -376,11 +412,16 @@ class PixelRace extends HTMLElement {
       ctx.drawImage(b, Math.round((W - b.width) / 2), Math.round(H * 0.2) + a.height + 2);
     }
     const tw = this.race.time[this.race.order[0]];
-    if (t > tw + 0.6) {
+    if (this.photo && this.freezeUntil && performance.now() < this.freezeUntil) {
+      const a = pixText("写真判定", Math.max(12, Math.round(W / 16)), "#ffffff", "#000000");
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(a, Math.round((W - a.width) / 2), Math.round(H * 0.3));
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(this.sx(D), 0, 1, H);
+    } else if (t > tw + 0.6) {
       const w = this.race.order[0], h = f.horses[w];
       const a = pixText("1着", Math.max(10, Math.round(W / 26)), "#ffcc4d");
       const b = pixText(`${h._num ? h._num + " " : ""}${h.name}`, Math.max(13, Math.round(W / 16)), "#ffffff", "#2a1a10");
-      const y0 = Math.round(H * 0.3), bw = Math.max(a.width + b.width + 16, Math.round(W * 0.6));
+      const y0 = Math.round(H * 0.15), bw = Math.max(a.width + b.width + 16, Math.round(W * 0.6));
       ctx.fillStyle = "rgba(10,8,16,.7)"; ctx.fillRect(Math.round((W - bw) / 2), y0 - 4, bw, b.height + 8);
       ctx.drawImage(a, Math.round((W - bw) / 2) + 6, y0 + Math.round((b.height - a.height) / 2));
       ctx.drawImage(b, Math.round((W - bw) / 2) + 10 + a.width, y0);
@@ -401,7 +442,7 @@ class PixelRace extends HTMLElement {
     const par = inside ? 1 : 1.12;
     for (let x = 0; x < W; x++) {
       const s = cam + this.runDir * (x - W / 2) / (PXM * par);
-      const g = Math.round(this.groundY(s) - groundAt * 0.6);
+      const g = Math.round(this.gOff(s, groundAt));
       ctx.fillStyle = pal.rail; ctx.fillRect(x, y0 + g, 1, 2);
       ctx.fillStyle = pal.railShade; ctx.fillRect(x, y0 + 2 + g, 1, 1);
       if (Math.abs(((s % 4) + 4) % 4) < 1 / (PXM * par)) { ctx.fillStyle = pal.rail; ctx.fillRect(x, y0 + g, 1, 5); }
@@ -412,14 +453,14 @@ class PixelRace extends HTMLElement {
     for (let s = first; s < cam + W / PXM; s += 200) {
       const rem = D - s;
       if (rem <= 0 || rem % 200 || rem > D) continue;
-      const x = this.sx(s), g = Math.round(this.groundY(s) - groundAt * 0.6);
+      const x = this.sx(s), g = Math.round(this.gOff(s, groundAt));
       for (let k = 0; k < 12; k++) { ctx.fillStyle = (k >> 1) & 1 ? "#d02828" : "#ffffff"; ctx.fillRect(x, y0 - 12 + k + g, 2, 1); }
       this.digits(String(rem / 100), x - 2, y0 - 19 + g, "#fff", "#000");
     }
   }
 
   drawGoal(D, y0, groundAt) {
-    const ctx = this.ctx, x = this.sx(D), g = Math.round(this.groundY(D) - groundAt * 0.6);
+    const ctx = this.ctx, x = this.sx(D), g = Math.round(this.gOff(D, groundAt));
     ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y0 - 26 + g, 2, 30);
     ctx.fillStyle = "#d02828"; ctx.fillRect(x - 5, y0 - 34 + g, 12, 10);
     ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 3, y0 - 32 + g, 8, 6);
@@ -489,9 +530,11 @@ class PixelRace extends HTMLElement {
     const f = this._field, li = st.s.indexOf(lead), fo = this.follow;
     const show = t > 0 && t < this.race.time[this.race.order[0]] ? (fo >= 0 ? fo : li) : -1;
     const rank = show < 0 ? 0 : 1 + Array.from(st.s).filter(x => x > st.s[show]).length;
-    const gauge = show < 0 ? "" : "▮".repeat(Math.round(5 * st.e[show])) + "▯".repeat(5 - Math.round(5 * st.e[show]));
-    const lt = show < 0 ? "" : `${fo >= 0 ? rank + "番手" : "先頭"} ${f.horses[show]._num ? f.horses[show]._num + " " : ""}${f.horses[show].name}${fo >= 0 ? "　余力" + gauge : ""}`;
-    const le = this.$(".lead"); if (le.textContent !== lt) le.textContent = lt;
+    const lt = show < 0 ? "" : `${fo >= 0 ? rank + "番手" : "先頭"} ${f.horses[show]._num ? f.horses[show]._num + " " : ""}${f.horses[show].name}`;
+    const le = this.$(".lead"); if (le.firstChild?.textContent !== lt) le.innerHTML = lt ? `<span>${esc(lt)}</span>` : "";
+    const g = this.$(".gauge");
+    g.hidden = !(fo >= 0 && show >= 0);
+    if (!g.hidden) g.firstChild.style.width = `${Math.round(100 * st.e[show])}%`;
     const ct = fmtTime(Math.max(0, Math.min(t, this.race.time[this.race.order[0]])));
     if (clk.textContent !== ct) clk.textContent = ct;
   }
@@ -565,6 +608,7 @@ class PixelRace extends HTMLElement {
     at(r.time[w], () => {
       this.say(marg < 0.05 ? `${nm(w)}と${nm(s2)}、並んでゴール！ 写真判定…` : `${nm(w)}、ゴールイン！`);
       this.flash(); this.sfx("finish");
+      if (marg < 0.12) { this.freezeUntil = performance.now() + 1600; this.photo = true; }
     });
     at(r.time[w] + 1.6, () => { this.say(`1着 ${nm(w)}　2着 ${nm(s2)}　3着 ${nm(r.order[2])}`); this.showResult(); });
     ev.sort((a, b) => a.t - b.t);
