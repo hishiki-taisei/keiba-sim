@@ -40,6 +40,10 @@ export const PALETTES = {
           far: "#5a4f78", far2: "#6e5f86", tree: "#24452e", tree2: "#2f5a38", treeHi: "#3f7046",
           turf: ["#4c8a3c", "#438034"], turfDark: "#32662a", turfHi: "#6aa24c", rail: "#f4f2ea", railShade: "#a9a69c",
           crowd: ["#2b2433", "#3a3044", "#4b3d52", "#5d4a5a"], light: "#ffe9a0" },
+  rain: { sky: [[0, "#3a3e4c"], [0.7, "#5c6170"], [1, "#7a7f8c"]], sun: null,
+          far: "#4a4e5c", far2: "#575c6a", tree: "#1f3a28", tree2: "#284a30", treeHi: "#33583a",
+          turf: ["#3e6e34", "#38662e"], turfDark: "#2a5224", turfHi: "#4e7e40", rail: "#dcdcd8", railShade: "#909090",
+          crowd: ["#1e2028", "#2a2c36", "#363a44", "#444852"], light: "#e8e0b0" },
   day: { sky: [[0, "#3f78d0"], [0.7, "#8cc0ee"], [1, "#d8ecf6"]], sun: "#fff8d8",
          far: "#7f9cb8", far2: "#93aec4", tree: "#2c5a32", tree2: "#367040", treeHi: "#4f8a4c",
          turf: ["#54a040", "#4b9338"], turfDark: "#3a7a2c", turfHi: "#78b85a", rail: "#ffffff", railShade: "#b0b4b8",
@@ -138,7 +142,30 @@ export function buildScene(W, H, pal, opts = {}) {
       if (r() < 0.12) kc.fillRect(x, Math.round(yy) + 3, 3, 2);
     }
   }
-  return { sky, clouds, far, mid, crowd, horizon, railY, TW };
+  // the far side of the course, for the back straight and the bends: a
+  // hedge, the outer fence, houses and pylons beyond
+  const back = canvas(TW, mh);
+  const bc = back.getContext("2d");
+  bc.fillStyle = pal.turfDark; bc.fillRect(0, 10, TW, mh);
+  for (let x = 0; x < TW;) {
+    const w = 10 + Math.floor(r() * 16), h = 6 + Math.floor(r() * 8);
+    bc.fillStyle = pal === PALETTES.day ? (r() < 0.5 ? "#c9b8a0" : "#b4a690") : (r() < 0.5 ? "#4a3a52" : "#5a4658");
+    bc.fillRect(x, 12 - h, w, h);
+    bc.fillStyle = pal === PALETTES.day ? "#8a5a48" : "#3a2a3a";
+    for (let k = 0; k < w; k++) bc.fillRect(x + k, 12 - h - Math.round(Math.min(k, w - k) * 0.4), 1, Math.round(Math.min(k, w - k) * 0.4) + 1);
+    bc.fillStyle = pal.light;
+    if (r() < 0.6) bc.fillRect(x + 3, 12 - h + 3, 2, 2);
+    x += w + 3 + Math.floor(r() * 12);
+  }
+  for (let x = 40; x < TW; x += 170) {             // pylons
+    bc.fillStyle = "#555a66"; bc.fillRect(x, -0, 1, 14); bc.fillRect(x - 3, 2, 7, 1); bc.fillRect(x - 2, 5, 5, 1);
+  }
+  for (let x = 0; x < TW; x++) {                    // hedge
+    bc.fillStyle = (x * 7 + (x >> 3)) % 5 ? pal.tree2 : pal.tree;
+    bc.fillRect(x, 11 - ((x * 13) % 3), 1, 6);
+  }
+  bc.fillStyle = pal.turf[1]; bc.fillRect(0, mh - 3, TW, 3);
+  return { sky, clouds, far, mid, back, crowd, horizon, railY, TW };
 }
 
 export { canvas };

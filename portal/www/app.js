@@ -553,6 +553,7 @@ function aiView(r) {
     ${r.odds_time ? `<span class="small sub">オッズは${esc(r.odds_time.slice(5, 16).replace("-", "/"))}時点</span>` : ""}
     ${done(r) ? "" : `<button type="button" class="linkbtn" data-tab="bet">買い目タブ</button>に、オッズとAI勝率から見た券種ごとの買い方があります。`}</p>` : ""}
     <div class="tw"><table class="aitab"><thead><tr><th class="c">印</th>${hasNum ? `<th class="c">番</th>` : ""}<th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">${term("AI勝率")}<div class="hs pc">下段は人気から見た勝率</div></th>${hasSim && simSame ? `<th class="r">稍重なら<div class="hs">重なら</div></th>` : ""}${hasSim && !simSame ? `<th class="r">${r.ai_note ? "展開シミュ<div class=\"hs\">別のAI</div>" : `展開シミュ<div class="hs">${hs.some((h) => h.sim?.win_soft != null) ? "枠順・道悪込み" : "枠順・ペース込み"}</div>`}</th>` : ""}${hasAb ? `<th class="r pc">走りだけ<div class="hs">オッズなしのAI</div></th>` : ""}${hasOdds ? `<th class="r">${term("期待値")}</th>` : `<th class="r">${term("適正オッズ")}</th>`}<th class="r">${term("3着内率")}</th><th class="c pc">データ</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${consensusView(r, hs)}
     ${hasOdds ? "" : fairView(r, hs)}
     <p class="small sub" style="margin:0">${r.ai_note ? r.ai_note + " " : r.pipeline ? `AI勝率は、オッズを使わない新しい予想パイプラインの値です。過去の走りから出した基礎能力に、距離・コース・馬場・騎手などの条件適性と調教評価を足し、枠と脚質からの位置取り、ペース、前日までの馬場傾向を入れて、このレースを重馬場で10万回走らせて数えました。下段の「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。「展開シミュ」の下段は、同じ計算を稍重と重でそれぞれ10万回やり直した勝率です（上段と3着内率は重）。${r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、このAI勝率どおりに勝つよう強さを合わせた別のシミュレーターです。` : ""}` : `AI勝率は、オッズを出発点に、過去の走りやペースの有利不利からオッズのずれを直した値です。「走りだけ」はオッズを使わず過去の走りだけで出した勝率で、人気とどれだけ違う見方をしているかの参考です（こちらは本命の的中率が1番人気より低い）。「人気から見た勝率」は単勝オッズの逆数を合計100%に直した値です。${hasSim ? `「展開シミュ」は勝率を入力に使わず、馬ごとのスタミナ・末脚・脚質と枠順、道悪の得意不得意からレースを稍重と重で各6000回走らせて数えた勝率です（過去350レースの検証で強気すぎた分をならした値）。` : ""}${hasSim ? "3着内率もこのシミュレーションの値です。" : ""}${r.replay ? `<button type="button" class="linkbtn" data-tab="race">レース再現タブ</button>で、このシミュレーションのレースを1回ずつ見られます。` : r.theater ? `<button type="button" class="linkbtn" data-tab="race">展開タブ</button>のレース再生は、AI勝率どおりに勝つよう強さを合わせた別のシミュレーターです${hasSim ? "" : "（3着内率はその結果）"}。` : ""}`}データの＋－は出馬表のチェック項目の数です。<a href="#about">計算方法</a></p>`;
 }
@@ -584,6 +585,25 @@ function trendView(r) {
     ${T.tables.map(tbl).join("")}
     <section class="blk"><h3>過去の1〜3着</h3><div class="tw"><table class="podium"><thead><tr><th>年</th><th>1着</th><th>2着</th><th>3着</th></tr></thead><tbody>${pod}</tbody></table></div>
     <p class="small sub" style="margin:4px 0 0">前走は「レース名 着順」です。</p></section>`;
+}
+
+// Several yardsticks side by side: each horse's rank by the AI, the race
+// simulation, the market, past-running trends and the card's +/- checks.
+function consensusView(r, hs) {
+  const T = state.trends?.runners ? new Map(state.trends.runners.map((x) => [x.name, x.score])) : null;
+  const cols = [["AI", (h) => h.p_ai], ["シミュ", (h) => h.sim?.win], ["人気", (h) => h.p_market], ["傾向", T && ((h) => T.get(h.name))],
+    ["データ", (h) => (h.checks || []).reduce((a, c) => a + (c.s === "+" ? 1 : c.s === "-" ? -1 : 0), 0)]]
+    .filter(([, f]) => f && hs.some((h) => f(h) != null) && new Set(hs.map((h) => f(h))).size > 1);
+  if (cols.length < 3) return "";
+  const rank = cols.map(([, f]) => { const v = hs.map((h) => f(h) ?? -1e9); return v.map((x) => 1 + v.filter((y) => y > x).length); });
+  const avg = hs.map((h, i) => rank.reduce((a, rk) => a + rk[i], 0) / cols.length);
+  const order = hs.map((h, i) => i).sort((a, b) => avg[a] - avg[b]).slice(0, 8);
+  const cell = (k) => `<td class="c"><span class="rk rk${k <= 3 ? k : 0}">${k}</span></td>`;
+  return `<section class="blk"><h3>物差しごとの順位（総合の上位8頭）</h3>
+    <div class="tw"><table class="mini cons"><thead><tr><th>馬</th>${cols.map(([l]) => `<th class="c">${l}</th>`).join("")}<th class="c">平均</th></tr></thead><tbody>
+    ${order.map((i) => `<tr><td class="nw">${hs[i].number ? waku(hs[i].frame, hs[i].number) + " " : ""}${esc(short(hs[i].name))}</td>${rank.map((rk) => cell(rk[i])).join("")}<td class="c"><b>${avg[i].toFixed(1)}</b></td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="small sub" style="margin:2px 0 0">それぞれの物差しで何番目に高いかです（1〜3位に色）。物差しが違っても上位に来る馬ほど、どの見方でも評価が固い馬です。「シミュ」は展開シミュ、「傾向」は過去の傾向タブの合計、「データ」は出馬表のチェック項目の＋と－の差です。</p></section>`;
 }
 
 // Before the odds are out: the odds at which each bet breaks even on the AI's numbers

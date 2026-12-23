@@ -351,3 +351,7 @@ tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font
 .plan td { white-space: normal; }
 .plan td .hs { white-space: normal; }
 .plan td.nw, .plan td.r { white-space: nowrap; }
+.cons .rk { display: inline-block; min-width: 24px; border-radius: 4px; padding: 0 4px; }
+.cons .rk1 { background: #c41a1a; color: #fff; font-weight: 700; }
+.cons .rk2 { background: #e4772a; color: #fff; font-weight: 700; }
+.cons .rk3 { background: #e9b949; color: #1b1b1b; font-weight: 700; }

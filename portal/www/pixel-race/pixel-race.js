@@ -150,7 +150,7 @@ class PixelRace extends HTMLElement {
     this.canvas.width = W; this.canvas.height = H;
     this.ctx.imageSmoothingEnabled = false;
     const late = /12-2|12-1/.test(this._field.date || "") || (this._field.title || "").includes("有馬");
-    this.pal = this._field.palette ? PALETTES[this._field.palette] : late ? PALETTES.dusk : PALETTES.day;
+    this.pal = this.rain ? PALETTES.rain : this._field.palette ? PALETTES[this._field.palette] : late ? PALETTES.dusk : PALETTES.day;
     this.scene = buildScene(W, H, this.pal, { seed: 11 });
     this.trackTop = this.scene.railY + 4;
     this.trackBot = H - Math.round(H * 0.11) - 16;
@@ -177,6 +177,7 @@ class PixelRace extends HTMLElement {
     const f = this._field;
     const opts = { seed: this.seed, trace: true, pace: this.paceSel, going: this.goingSel || f.going };
     this.race = runRace(f, opts);
+    const wet = ['重', '不良'].includes(opts.going); if (wet !== this.rain) { this.rain = wet; if (this.W) { this.W = 0; this.resize(); } }
     if (!this.fixedGates) {
       // no draw yet: each race draws its own post positions
       f.horses.forEach((h, i) => { h._num = this.race.gates[i]; h._frame = frameFromGate(h._num, f.horses.length); });
@@ -196,6 +197,11 @@ class PixelRace extends HTMLElement {
     const loop = (now) => {
       const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
       if (this.playing) this.step(dt * this.speed);
+      // hoofbeats while the race is on
+      if (this.sound && this.ac && this.playing && this.tNow > 0 && this.tNow < this.race.time[this.race.order[0]] + 2) {
+        this._hoof = (this._hoof || 0) + dt;
+        if (this._hoof > 0.09) { this._hoof = 0; this.noise(this.ac.currentTime, 0.05, 0.05 + 0.04 * Math.random(), 140 + 60 * Math.random()); }
+      }
       this.draw(this.tNow);
       this.raf = requestAnimationFrame(loop);
     };
@@ -265,7 +271,7 @@ class PixelRace extends HTMLElement {
   groundY(s) { return -EXAG * this.course.elevation(Math.max(0, Math.min(this.course.distance + 300, s))); }
 
   draw(t) {
-    if (!this.W || !this.race) return;
+    if (!this.W || !this.race || !this.sprites || !this.phase || this.phase.length !== this._field.horses.length) return;
     const ctx = this.ctx, W = this.W, H = this.H, f = this._field, sc = this.scene, pal = this.pal;
     const st = this.stateAt(t);
     const N = f.horses.length, D = this.course.distance;
@@ -285,7 +291,10 @@ class PixelRace extends HTMLElement {
     ctx.drawImage(sc.sky, 0, 0);
     scroll(sc.clouds, 0.02, 0);
     scroll(sc.far, 0.06, 0);
-    scroll(sc.mid, 0.35, sc.horizon - 10);
+    // the stand-side straight shows the infield; elsewhere the far side
+    const homeView = this.course.inHomeStraight(Math.max(0, cam)) || (cam < 60 && this.course.inHomeStraight(60));
+    if (homeView !== this._homeView) { this._homeView = homeView; this._wipe = t; }
+    scroll(homeView ? sc.mid : sc.back, 0.35, sc.horizon - 10);
     // inside rail band and turf, following the ground's rise
     const top = this.trackTop, bot = this.trackBot;
     for (let x = 0; x < W; x++) {
@@ -304,8 +313,6 @@ class PixelRace extends HTMLElement {
     }
     // inside rail and its posts, furlong poles
     this.drawRail(top - 7, cam, groundAt, true);
-    // starting gate
-    if (t < 6 && Math.abs(cam) * PXM < W) this.drawGate(t, groundAt, st);
     // goal post on the inside
     if (Math.abs(D - cam) * PXM < W + 30) this.drawGoal(D, top - 7, groundAt);
 
@@ -336,6 +343,7 @@ class PixelRace extends HTMLElement {
       // kicked-up turf
       if (v > 12 && Math.random() < 0.25 * dtA * 60) this.particles.push({ x: s - this.runDir * 0, y: gy, s: s - 2.2, h: 0, vh: 20 + Math.random() * 25, vs: -2 - Math.random() * 3, life: 0.5, c: Math.random() < 0.5 ? pal.turfDark : "#6b4a2a" });
     }
+    if (t < 8 && Math.abs(cam) * PXM < W + 40) this.drawGate(t, groundAt);
     // particles
     for (const p of this.particles) {
       p.life -= dtA; p.vh -= 120 * dtA; p.h += p.vh * dtA; p.s += p.vs * dtA;
@@ -349,6 +357,34 @@ class PixelRace extends HTMLElement {
     const cy = bot + 14;
     const off = (((this.runDir * -cam * PXM * 1.4) % sc.TW) + sc.TW) % sc.TW;
     for (let x = -off; x < W; x += sc.TW) ctx.drawImage(sc.crowd, Math.round(x), cy + (this.excite(t) && (Math.floor(t * 6) & 1) ? -1 : 0));
+    // a quick wipe when the camera switches
+    if (this._wipe != null && t - this._wipe < 0.35 && t > 0.5) {
+      const k = (t - this._wipe) / 0.35;
+      ctx.fillStyle = "#000"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, Math.round(4 * (1 - k)));
+    }
+    // rain on soft ground
+    if (this.rain) {
+      ctx.fillStyle = "rgba(200,210,230,0.55)";
+      for (let k = 0; k < 70; k++) { const x = (k * 53 + Math.floor(t * 300) * (k % 3 + 1)) % W, y = (k * 97 + Math.floor(t * 900)) % H; ctx.fillRect(x, y, 1, 4); }
+    }
+    // title card in the gate, winner banner after the finish
+    if (t <= 0) {
+      const a = pixText(f.title || "", Math.max(12, Math.round(W / 18)), "#ffe9a0", "#2a1a10");
+      const b = pixText(`${f.course?.venue || ""} ${this.course.surface === "ダ" ? "ダート" : "芝"}${D}m  ${N}頭`, Math.max(9, Math.round(W / 30)), "#ffffff");
+      ctx.fillStyle = "rgba(10,8,16,.55)"; ctx.fillRect(0, Math.round(H * 0.2) - 4, W, a.height + b.height + 10);
+      ctx.drawImage(a, Math.round((W - a.width) / 2), Math.round(H * 0.2));
+      ctx.drawImage(b, Math.round((W - b.width) / 2), Math.round(H * 0.2) + a.height + 2);
+    }
+    const tw = this.race.time[this.race.order[0]];
+    if (t > tw + 0.6) {
+      const w = this.race.order[0], h = f.horses[w];
+      const a = pixText("1着", Math.max(10, Math.round(W / 26)), "#ffcc4d");
+      const b = pixText(`${h._num ? h._num + " " : ""}${h.name}`, Math.max(13, Math.round(W / 16)), "#ffffff", "#2a1a10");
+      const y0 = Math.round(H * 0.3), bw = Math.max(a.width + b.width + 16, Math.round(W * 0.6));
+      ctx.fillStyle = "rgba(10,8,16,.7)"; ctx.fillRect(Math.round((W - bw) / 2), y0 - 4, bw, b.height + 8);
+      ctx.drawImage(a, Math.round((W - bw) / 2) + 6, y0 + Math.round((b.height - a.height) / 2));
+      ctx.drawImage(b, Math.round((W - bw) / 2) + 10 + a.width, y0);
+    }
     // running order strip
     this.drawOrder(st, t);
     this.updateHud(st, t);
@@ -390,16 +426,19 @@ class PixelRace extends HTMLElement {
     ctx.fillStyle = "#d02828"; ctx.fillRect(x, y0 - 31 + g, 2, 4);
   }
 
-  drawGate(t, groundAt, st) {
-    const ctx = this.ctx, N = this._field.horses.length;
-    const open = t > 0;
-    const x0 = this.sx(1.5);
+  // the starting gate: one stall per horse, stepped out across the track;
+  // posts and the roof beam are drawn over the horses, the front doors
+  // are shut until the off and then fold back
+  drawGate(t, groundAt) {
+    const ctx = this.ctx, N = this._field.horses.length, d = this.runDir;
+    const x0 = this.sx(0), xf = x0 + d * 19, xb = x0 - d * 17;
     for (let g = 1; g <= N; g++) {
-      const yLat = (g - 1) * 1.25 * 0.9;
-      const gy = Math.round(this.trackTop + 3 + this.latY(yLat) - groundAt * 0.6);
-      ctx.fillStyle = "#2f7a46"; ctx.fillRect(x0 - 1, gy - 22, 3, 22);
-      ctx.fillStyle = "#3f9a5a"; ctx.fillRect(x0 - 16 * this.runDir - (this.runDir < 0 ? 0 : 14), gy - 24, 15, 2);
-      if (!open) { ctx.fillStyle = "#c8d0c8"; ctx.fillRect(x0 + this.runDir * 2 - (this.runDir < 0 ? 1 : 0), gy - 14, 2, 12); }
+      const gy = Math.round(this.trackTop + 3 + this.latY((g - 1) * 1.25 * 0.9) - groundAt * 0.6);
+      ctx.fillStyle = "#1f5a33"; ctx.fillRect(Math.min(xb, xf), gy - 28, Math.abs(xf - xb) + 2, 3);
+      ctx.fillStyle = "#3f9a5a"; ctx.fillRect(Math.min(xb, xf), gy - 28, Math.abs(xf - xb) + 2, 1);
+      ctx.fillStyle = "#2f7a46"; ctx.fillRect(xf, gy - 27, 2, 27); ctx.fillRect(xb, gy - 27, 2, 27);
+      if (t <= 0) { ctx.fillStyle = "#d8dcd4"; ctx.fillRect(xf - d * 2, gy - 20, 2, 14); ctx.fillStyle = "#8a908a"; ctx.fillRect(xf - d * 2, gy - 13, 2, 1); }
+      else if (t < 1.2) { ctx.fillStyle = "#d8dcd4"; ctx.fillRect(xf + d * 2, gy - 20, d * Math.round(8 * Math.min(1, t * 3)), 2); }
     }
   }
 
@@ -421,7 +460,7 @@ class PixelRace extends HTMLElement {
 
   drawOrder(st, t) {
     const ctx = this.ctx, W = this.W, H = this.H, N = st.s.length, f = this._field;
-    const order = Array.from({ length: N }, (_, i) => i).sort((a, b) => st.s[b] - st.s[a]);
+    const order = Array.from({ length: N }, (_, i) => i).sort((a, b) => t <= 0 ? f.horses[a]._num - f.horses[b]._num : st.s[b] - st.s[a]);
     const bw = Math.min(14, Math.floor((W - 4) / N)), y = H - 10;
     ctx.fillStyle = "#0c0b11"; ctx.fillRect(0, y - 3, W, 13);
     order.forEach((i, k) => {
@@ -448,7 +487,7 @@ class PixelRace extends HTMLElement {
     const txt = t <= 0 ? `${D}m` : rem > 0 ? `${Math.ceil(rem / 10) * 10}m` : "ゴール";
     if (remEl.textContent !== txt) remEl.textContent = txt;
     const f = this._field, li = st.s.indexOf(lead), fo = this.follow;
-    const show = t > 0 ? (fo >= 0 ? fo : li) : -1;
+    const show = t > 0 && t < this.race.time[this.race.order[0]] ? (fo >= 0 ? fo : li) : -1;
     const lt = show < 0 ? "" : `${fo >= 0 ? "注目" : "先頭"} ${f.horses[show]._num ? f.horses[show]._num + " " : ""}${f.horses[show].name}`;
     const le = this.$(".lead"); if (le.textContent !== lt) le.textContent = lt;
     const ct = fmtTime(Math.max(0, Math.min(t, this.race.time[this.race.order[0]])));
@@ -569,17 +608,19 @@ class PixelRace extends HTMLElement {
     const f = this._field, H = f.horses.length, n = 1000, btn = this.$(".tal");
     btn.disabled = true;
     const course = this.course;
-    const win = new Float64Array(H), top3 = new Float64Array(H), rk = new Float64Array(H), ex = new Map(), tri = new Map();
+    const win = new Float64Array(H), top2 = new Float64Array(H), top3 = new Float64Array(H), rk = new Float64Array(H), c4 = new Float64Array(H);
+    let frontWins = 0;
     const opts = { pace: this.paceSel, going: this.goingSel || f.going, course };
     const bar = this.$(".prog i");
     for (let k = 0; k < n; k += 25) {
       for (let j = k; j < Math.min(n, k + 25); j++) {
         const r = runRace(f, { ...opts, seed: 777 + j * 7919 });
         const [a, b, c] = r.order;
-        win[a]++; top3[a]++; top3[b]++; top3[c]++;
+        win[a]++; top2[a]++; top2[b]++; top3[a]++; top3[b]++; top3[c]++;
         r.order.forEach((h, p) => { rk[h] += p + 1; });
-        ex.set(a + "-" + b, (ex.get(a + "-" + b) || 0) + 1);
-        const key = a + "-" + b + "-" + c; tri.set(key, (tri.get(key) || 0) + 1);
+        const last = r.corners[r.corners.length - 1];
+        for (let h = 0; h < H; h++) c4[h] += last[h];
+        if (last[a] <= 3) frontWins++;
       }
       bar.style.width = `${100 * Math.min(n, k + 25) / n}%`;
       await new Promise(r => setTimeout(r, 0));
@@ -591,15 +632,20 @@ class PixelRace extends HTMLElement {
     const maxW = Math.max(...win) / n;
     const rows = idx.map(i => `<tr><td>${this.fixedGates ? nmi(i) + " " : ""}<span class="nm">${esc(f.horses[i].name)}</span></td>
       <td class="r">${(100 * win[i] / n).toFixed(1)}%</td><td class="wide"><div class="bar"><i style="width:${100 * win[i] / n / maxW}%"></i></div></td>
-      <td class="r">${(100 * top3[i] / n).toFixed(0)}%</td><td class="r">${(rk[i] / n).toFixed(1)}</td>
-      <td class="r">${f.horses[i].p_model != null ? (100 * f.horses[i].p_model).toFixed(1) + "%" : ""}</td></tr>`).join("");
-    const topList = (m, k, sep) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([key, c]) =>
-      `<tr><td class="combo">${key.split("-").map(nmi).join(sep)}</td><td class="r">${(100 * c / n).toFixed(1)}%</td><td class="r">${(n / c).toFixed(0)}倍</td></tr>`).join("");
-    this.$(".tout").innerHTML = `<table><tr><th>馬</th><th class="r">勝率</th><th class="wide"></th><th class="r">3着内</th><th class="r">平均着順</th><th class="r">AI</th></tr>${rows}</table>
+      <td class="r">${(100 * top3[i] / n).toFixed(0)}%</td><td class="r">${(rk[i] / n).toFixed(1)}</td><td class="r wide">${(c4[i] / n).toFixed(1)}</td>
+      <td class="r">${f.horses[i].p_model != null ? (100 * f.horses[i].p_model).toFixed(1) + "%" : ""}${f.horses[i].p_top3_model != null ? `<br><span class="note">${(100 * f.horses[i].p_top3_model).toFixed(0)}%</span>` : ""}</td></tr>`).join("");
+    // exacta and trifecta chances from a smooth model fitted to the runs:
+    // the win chances, then separate strengths for the 2nd and 3rd picks set
+    // so each horse's top-2 and top-3 rates match the runs (counting single
+    // combinations of 1000 races is too noisy; checked on 241 past races)
+    const { exacta, trifecta } = orderModel(win, top2, top3, n);
+    const topList = (list, k, sep) => list.slice(0, k).map(([key, pr]) =>
+      `<tr><td class="combo">${key.map(nmi).join(sep)}</td><td class="r">${(100 * pr).toFixed(1)}%</td><td class="r">${(1 / pr).toFixed(0)}倍</td></tr>`).join("");
+    this.$(".tout").innerHTML = `<table><tr><th>馬</th><th class="r">勝率</th><th class="wide"></th><th class="r">3着内</th><th class="r">平均着順</th><th class="r wide">4角</th><th class="r">AI勝率${f.horses.some(h => h.p_top3_model != null) ? "<br>3着内" : ""}</th></tr>${rows}</table>
       <div class="grid2" style="margin-top:10px">
-      <div><h3>馬単 上位</h3><table><tr><th>1着→2着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(ex, 8, " → ")}</table></div>
-      <div><h3>3連単 上位</h3><table><tr><th>1→2→3着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(tri, 8, " → ")}</table></div></div>
-      <p class="note">「目安」はこの確率なら損をしないオッズ（1÷確率）。勝率はAIの勝率に合わせてあり、2・3着の並びは展開の再現から出ています。</p>`;
+      <div><h3>馬単 上位</h3><table><tr><th>1着→2着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(exacta, 8, " → ")}</table></div>
+      <div><h3>3連単 上位</h3><table><tr><th>1→2→3着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(trifecta, 8, " → ")}</table></div></div>
+      <p class="note">勝ち馬が4コーナーで3番手以内にいた割合：${(100 * frontWins / n).toFixed(0)}%。「目安」はこの確率なら損をしないオッズ（1÷確率）。勝率はAIの勝率に合わせてあり、2・3着の並びは展開の再現から出ています。</p>`;
     this.$(".tnote").textContent = `${n}回・ペース${{ auto: "おまかせ", slow: "スロー", mid: "平均", fast: "ハイ" }[this.paceSel]}・${opts.going}`;
   }
 
@@ -631,6 +677,70 @@ class PixelRace extends HTMLElement {
     if (kind === "roar") { this.noise(t, 2.5, 0.07, 700); }
     if (kind === "finish") { [784, 988, 1175, 1568].forEach((f0, k) => this.tone(f0, t + k * 0.09, 0.2)); this.noise(t, 3, 0.08, 600); }
   }
+}
+
+// Text drawn small and snapped to whole pixels (alpha thresholded), so
+// Japanese reads as pixel lettering inside the canvas. Cached per string.
+const TEXT_CACHE = new Map();
+function pixText(str, size, color, outline = "#000") {
+  const key = str + size + color + outline;
+  if (TEXT_CACHE.has(key)) return TEXT_CACHE.get(key);
+  const font = `bold ${size}px "Hiragino Sans","Noto Sans JP",system-ui,sans-serif`;
+  const m = canvas(4, 4).getContext("2d"); m.font = font;
+  const w = Math.ceil(m.measureText(str).width) + 4, h = size + 6;
+  const c = canvas(w, h), x = c.getContext("2d");
+  x.font = font; x.textBaseline = "top"; x.fillStyle = "#fff"; x.fillText(str, 2, 2);
+  const img = x.getImageData(0, 0, w, h), d = img.data, on = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) on[i] = d[i * 4 + 3] > 110 ? 1 : 0;
+  const fg = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
+  const ol = [parseInt(outline.slice(1, 3), 16), parseInt(outline.slice(3, 5), 16), parseInt(outline.slice(5, 7), 16)];
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+    const i = yy * w + xx;
+    let rgb = null;
+    if (on[i]) rgb = fg;
+    else if ((xx > 0 && on[i - 1]) || (xx < w - 1 && on[i + 1]) || (yy > 0 && on[i - w]) || (yy < h - 1 && on[i + w])) rgb = ol;
+    if (rgb) d.set([...rgb, 255], i * 4); else d[i * 4 + 3] = 0;
+  }
+  x.putImageData(img, 0, 0);
+  TEXT_CACHE.set(key, c);
+  return c;
+}
+
+// Plackett-Luce with stage strengths: P(a, b, c) = w_a * q2_b / (1 - q2_a) * q3_c / (1 - q3_a - q3_b),
+// with q2, q3 fitted so the top-2 and top-3 rates match the simulated ones.
+export function orderModel(win, top2, top3, n) {
+  const H = win.length;
+  const sm = (a, k) => { const x = Array.from(a, v => (v + k / H) / (n + 1)); const s = x.reduce((u, v) => u + v, 0); return x.map(v => v / s * k); };
+  const w = sm(win, 1), t2 = sm(top2, 2), t3 = sm(top3, 3);
+  let q2 = w.slice(), q3 = w.slice();
+  const norm = (q) => { const s = q.reduce((a, b) => a + b, 0); return q.map(v => v / s); };
+  for (let it = 0; it < 120; it++) {
+    const S = w.reduce((a, wa, k) => a + wa / (1 - q2[k]), 0);
+    const pt2 = w.map((wa, i) => wa + q2[i] * (S - wa / (1 - q2[i])));
+    q2 = norm(q2.map((q, i) => q * Math.sqrt(Math.min(2, Math.max(0.5, t2[i] / pt2[i])))));
+  }
+  const tri3 = () => {
+    const t = w.slice();
+    for (let a = 0; a < H; a++) for (let b = 0; b < H; b++) {
+      if (b === a) continue;
+      const pab = w[a] * q2[b] / (1 - q2[a]);
+      t[b] += pab;
+      const den = 1 - q3[a] - q3[b];
+      for (let c = 0; c < H; c++) if (c !== a && c !== b) t[c] += pab * q3[c] / den;
+    }
+    return t;
+  };
+  for (let it = 0; it < 40; it++) { const pt3 = tri3(); q3 = norm(q3.map((q, i) => q * Math.sqrt(Math.min(2, Math.max(0.5, t3[i] / pt3[i]))))); }
+  const exacta = [], trifecta = [];
+  for (let a = 0; a < H; a++) for (let b = 0; b < H; b++) {
+    if (a === b) continue;
+    const pab = w[a] * q2[b] / (1 - q2[a]);
+    exacta.push([[a, b], pab]);
+    const den = 1 - q3[a] - q3[b];
+    for (let c = 0; c < H; c++) if (c !== a && c !== b) trifecta.push([[a, b, c], pab * q3[c] / den]);
+  }
+  exacta.sort((x, y) => y[1] - x[1]); trifecta.sort((x, y) => y[1] - x[1]);
+  return { exacta, trifecta, q2, q3 };
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
