@@ -28,7 +28,7 @@ export const DT = 0.25;
 // Tunable constants, exported so the validation tools can try other values.
 export const P = {
   FORM_TURF: 0.22, FORM_DIRT: 0.36, PACE_SD: 0.012, LEAD_PACE: 0.0, LEAD_AT: 0.15,
-  DRAFT: 0.9, EARLY_IN: 1.8, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 0.0, CONSIST: 0.0, KICK_GAIN: 0.22, STAM_E: 0.03, E_SD: 0.015, WANT_SD: 0.08,
+  DRAFT: 0.9, EARLY_IN: 1.8, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 1.0, CONSIST: 0.0, KICK_GAIN: 0.22, STAM_E: 0.03, E_SD: 0.015, WANT_SD: 0.08,
 };
 
 const LANE = 1.25;           // lateral spacing between two horses side by side (m)
