@@ -71,7 +71,7 @@ async function getJSON(path) {
 // correction to the market (AI = market × exp(correction), so the ratio of AI
 // to market stays as the model set it) and moves with the new odds.
 async function liveOdds(r) {
-  const day = state.index.days.find((d) => d.upcoming && d.date === r.date);
+  const day = state.index.days.find((d) => d.upcoming && d.date === r.date) || state.index.featured?.find((f) => f.race_id === r.race_id);
   if (!day || done(r)) return;
   let live;
   try { live = await getJSON(`data/odds/${r.date}.json?t=${Date.now()}`); } catch { return; }
@@ -823,7 +823,7 @@ function key(type, hs) {
   return ns.join("-");
 }
 function betView(r) {
-  const g = done(r) ? "" : guideView(r);
+  const g = done(r) ? "" : planView(r) + guideView(r);
   return `${g || `<p class="sub" style="margin:0">このレースはAI勝率がないので、オッズから見た買い方は出していません。</p>`}
     <p class="small" style="margin:0">印と買い目づくりは<button type="button" class="linkbtn" data-tab="card">出馬表タブ</button>に移しました。</p>
     ${r.seg?.surface === "芝" || r.seg?.surface === "ダ" ? `<p class="small" style="margin:0">このレースと同じ条件（${esc([r.seg.surface, r.seg.field, r.seg.cls, r.seg.hande, r.seg.fav].filter(Boolean).join("・"))}）の過去レースで、どの買い方が当たりやすく戻りが多かったかを<a href="#strategy" id="to-strategy">買い方を比べる</a>で見られます。</p>` : ""}`;
@@ -885,13 +885,96 @@ function guideView(r) {
   const anyValue = [...win, ...plc, ...umaren, ...wide].some((x) => x.e >= 1.1);
   return `<section class="blk"><h3>オッズとAI勝率から見た買い方</h3>
     <p style="margin:0">期待値は「当たる確率×オッズ」で、100円がAIの見立てで平均いくら戻るかです。JRAの取り分（単勝・複勝20%、馬連・ワイド22.5%）があるので、ふつうの馬券は0.8前後になります。${anyValue ? "<b>1.1を超える買い目（緑）</b>が、AIが人気より高く見ている所です。" : "今のオッズでは1.1を超える買い目はありません。期待値で選ぶなら、このレースは見送りか少額が妥当です。"}</p>
-    <dl class="kv" style="margin-top:6px"><dt>基本の一点</dt><dd>${name(fav)}の複勝${fav.place_odds ? `（${fav.place_odds[0]}〜${fav.place_odds[1]}倍）` : ""}。${r.pipeline ? "先週末（11/7〜8）の69レースでは、AI本命の複勝は的中39回・回収率78%でした。" : "仮想ベット（10/18〜11/23の288レース）では、AI本命の複勝は的中率62%・回収率84%、単勝は的中率32%・回収率79%でした。"}</dd></dl>
+    <dl class="kv" style="margin-top:6px"><dt>基本の一点</dt><dd>${name(fav)}の複勝${fav.place_odds ? `（${fav.place_odds[0]}〜${fav.place_odds[1]}倍）` : ""}。${r.ai_note ? "" : r.pipeline ? "先週末（11/7〜8）の69レースでは、AI本命の複勝は的中39回・回収率78%でした。" : "仮想ベット（10/18〜11/23の288レース）では、AI本命の複勝は的中率62%・回収率84%、単勝は的中率32%・回収率79%でした。"}</dd></dl>
     ${table("単勝", win, row1, "当たる確率はAI勝率。")}
     ${table("複勝", plc, row1, `当たる確率は3着内率${r.horses.some((h) => h.sim) ? "（展開シミュ）" : "（AI勝率から計算）"}、オッズは下限で計算。`)}
     ${table("馬連（期待値の高い組み合わせ）", umaren, row2, "")}
     ${table("ワイド（期待値の高い組み合わせ）", wide, row2, "馬連とワイドの確率は、AI勝率から「1着の馬を除いた残りで2着を決める」計算で出した近似です（人気馬どうしの組み合わせを少し高めに出す傾向があります）。ワイドのオッズは下限で計算。")}
     ${mine ? `<h4 style="margin:10px 0 4px">このレースで仮想ベットしている買い方</h4><ul class="facts small">${mine}</ul>` : ""}
-    <p class="small sub" style="margin:6px 0 0">${r.pipeline ? "このAI勝率はオッズを使っていないので、確率の正確さは単勝オッズに届きません（2024年以降の芝4,743レースで対数損失2.078、確定オッズ1.906。本命の勝率は28.0%、1番人気は33.1%）。" : "AI勝率はオッズに近い精度で、オッズを大きく上回るほどではありません（仮想ベットの期待値買い（勝率×オッズ≧1.2）は20点で回収率57%）。"}期待値が1を超えても、モデルの誤差を考えると勝てる保証はありません。買い方ごとの過去の成績は<a href="#strategy">買い方を比べる</a>にあります。</p>
+    <p class="small sub" style="margin:6px 0 0">${r.ai_note ? "AI勝率はオッズを使わない予想なので、人気とずれる所に期待値の高い買い目が出やすい一方、外れる分も含んでいます。" : r.pipeline ? "このAI勝率はオッズを使っていないので、確率の正確さは単勝オッズに届きません（2024年以降の芝4,743レースで対数損失2.078、確定オッズ1.906。本命の勝率は28.0%、1番人気は33.1%）。" : "AI勝率はオッズに近い精度で、オッズを大きく上回るほどではありません（仮想ベットの期待値買い（勝率×オッズ≧1.2）は20点で回収率57%）。"}期待値が1を超えても、モデルの誤差を考えると勝てる保証はありません。買い方ごとの過去の成績は<a href="#strategy">買い方を比べる</a>にあります。</p>
+  </section>`;
+}
+
+// --- 予算から買い目と金額を決める
+// Finishing orders are drawn from the AI win rates (each place goes to one of the
+// horses left, in proportion to their win rate), so the chance that at least one
+// ticket hits and the spread of returns count overlaps between tickets.
+const PLAN_STYLE = { 堅め: { minP: 0.2, n: 4 }, バランス: { minP: 0.07, n: 6 }, 穴狙い: { minP: 0.015, n: 8 } };
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+function sampleOrders(p, n, k = 3) {
+  const rand = rng(12345), out = [];
+  for (let s = 0; s < n; s++) {
+    const left = p.slice(), o = [];
+    for (let j = 0; j < k; j++) {
+      let tot = left.reduce((a, x) => a + x, 0), u = rand() * tot, i = 0;
+      while (i < left.length - 1 && (u -= left[i]) > 0) i++;
+      o.push(i); left[i] = 0;
+    }
+    out.push(o);
+  }
+  return out;
+}
+function planView(r) {
+  const hs = r.horses.filter((h) => h.number && h.p_ai != null);
+  const C = r.combo || {};
+  const pad = (n) => String(n).padStart(2, "0");
+  const oddsOf = (type, ns) => {
+    const k = (type === "単勝" || type === "複勝") ? pad(ns[0]) : ns.slice().sort((a, b) => a - b).map(pad).join("");
+    const v = { 単勝: C.win?.[k] ?? hs.find((h) => h.number === ns[0])?.odds, 複勝: C.place?.[k]?.[0] ?? hs.find((h) => h.number === ns[0])?.place_odds?.[0],
+      馬連: C.umaren?.[k] ?? r.pairs?.umaren?.[k]?.[0], ワイド: C.wide?.[k]?.[0] ?? r.pairs?.wide?.[k]?.[0], 三連複: C.trio?.[k] }[type];
+    return Array.isArray(v) ? v[0] : v;
+  };
+  if (hs.length < 3 || !hs.some((h) => h.odds)) {
+    return `<section class="blk"><h3>予算から買い目と金額を決める</h3><p class="sub" style="margin:0">オッズが出たら（有馬記念は前日12/26の朝から）、予算を入れるだけでAIが買い目と金額を組みます。それまではAI予想タブの「適正オッズ」が目安です。</p></section>`;
+  }
+  const budget = state.budget ?? store.get("budget", 3000), style = state.style ?? store.get("style", "バランス");
+  const sum = hs.reduce((a, h) => a + h.p_ai, 0), p = hs.map((h) => h.p_ai / sum);
+  const orders = state.orders?.key === r.race_id + sum ? state.orders.v : (state.orders = { key: r.race_id + sum, v: sampleOrders(p, 20000) }).v;
+  const hit = (t, o) => {
+    const [a, b, c] = o, top2 = [a, b], top3 = [a, b, c];
+    if (t.type === "単勝") return a === t.ix[0];
+    if (t.type === "複勝") return top3.includes(t.ix[0]);
+    if (t.type === "馬連") return t.ix.every((i) => top2.includes(i));
+    if (t.type === "ワイド") return t.ix.every((i) => top3.includes(i));
+    return t.ix.every((i) => top3.includes(i));
+  };
+  // candidates: every single, pairs and trios among the AI's top 8
+  const top = p.map((x, i) => i).sort((a, b) => p[b] - p[a]).slice(0, 8);
+  const cand = [];
+  for (const i of top) for (const type of ["単勝", "複勝"]) cand.push({ type, ix: [i] });
+  for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) {
+    for (const type of ["馬連", "ワイド"]) cand.push({ type, ix: [top[a], top[b]] });
+    for (let c = b + 1; c < top.length; c++) cand.push({ type: "三連複", ix: [top[a], top[b], top[c]] });
+  }
+  for (const t of cand) {
+    t.odds = oddsOf(t.type, t.ix.map((i) => hs[i].number));
+    let n = 0; for (const o of orders) if (hit(t, o)) n++;
+    t.p = n / orders.length; t.ev = t.odds ? t.p * t.odds : null;
+  }
+  const S = PLAN_STYLE[style];
+  const pick = cand.filter((t) => t.ev != null && t.p >= S.minP).sort((a, b) => b.ev - a.ev).slice(0, S.n).filter((t, i) => i < 2 || t.ev >= 0.85);
+  // stakes: the same return whichever ticket hits (stake ∝ 1/odds), in 100-yen units
+  const inv = pick.reduce((a, t) => a + 1 / t.odds, 0);
+  for (const t of pick) t.stake = Math.max(100, Math.round(budget / t.odds / inv / 100) * 100);
+  const spent = pick.reduce((a, t) => a + t.stake, 0);
+  let anyHit = 0, profit = 0, ret = 0;
+  const rets = [];
+  for (const o of orders) {
+    const back = pick.reduce((a, t) => a + (hit(t, o) ? t.stake * t.odds : 0), 0);
+    if (back > 0) anyHit++; if (back > spent) profit++; ret += back; rets.push(back);
+  }
+  rets.sort((a, b) => a - b);
+  const N = orders.length, med = rets.filter((x) => x > 0), mid = med.length ? med[Math.floor(med.length / 2)] : 0;
+  const name = (t) => { const ix = t.ix.slice().sort((a, b) => hs[a].number - hs[b].number); return ix.map((i) => `${waku(hs[i].frame, hs[i].number)}`).join("-") + `<div class="hs">${ix.map((i) => esc(short(hs[i].name))).join("・")}</div>`; };
+  const rows = pick.map((t) => `<tr><td class="nw">${t.type}</td><td>${name(t)}</td><td class="r">${pct(t.p, 0)}</td><td class="r">${t.odds}</td><td class="r"><b>${t.stake.toLocaleString()}</b>円</td></tr>`).join("");
+  return `<section class="blk plan"><h3>予算から買い目と金額を決める</h3>
+    <div class="planin"><label>予算 <input id="plan-budget" type="number" inputmode="numeric" min="300" step="100" value="${budget}">円</label>
+      <span class="seg">${Object.keys(PLAN_STYLE).map((k) => `<button type="button" data-style="${k}" aria-pressed="${k === style}">${k}</button>`).join("")}</span></div>
+    ${pick.length ? `<div class="tw"><table class="mini"><thead><tr><th>券種</th><th>買い目</th><th class="r">確率</th><th class="r">オッズ</th><th class="r">金額</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="planres"><div><span>どれか当たる</span><b>${pct(anyHit / N, 0)}</b></div><div><span>当たったときの戻り</span><b>${Math.round(mid / 100) * 100 > 0 ? "約" + (Math.round(mid / 100) * 100).toLocaleString() + "円" : "–"}</b></div>
+      <div><span>プラスになる</span><b>${pct(profit / N, 0)}</b></div><div><span>平均の戻り</span><b>${Math.round(ret / N / spent * 100)}%</b></div></div>
+    <p class="small sub" style="margin:0">合計${spent.toLocaleString()}円。AI勝率から2万回レースの着順を作り、そのうち何回当たって、いくら戻るかを数えました。金額は、どれが当たってもほぼ同じだけ戻るように配っています。「${style}」は当たる確率が${pct(S.minP, 0)}以上の買い目から、期待値（確率×オッズ）の高い順に最大${S.n}点です。平均の戻りが100%を下回るときは、AIの見立てでも長い目では損になります。</p>`
+    : `<p class="sub" style="margin:0">この条件に合う買い目がありません。</p>`}
   </section>`;
 }
 
@@ -995,6 +1078,8 @@ document.addEventListener("click", (ev) => {
     else F[k] = F[k].includes(sf.dataset.key) ? F[k].filter((x) => x !== sf.dataset.key) : [...F[k], sf.dataset.key];
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
   }
+  const st = t.closest("[data-style]");
+  if (st) { state.style = st.dataset.style; store.set("style", state.style); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   const vw = t.closest("[data-view]");
   if (vw) { state.view = vw.dataset.view; return render(); }
   const go = t.closest("[data-go]");
@@ -1044,3 +1129,10 @@ document.addEventListener("change", (ev) => {
 window.addEventListener("hashchange", () => route().catch(fail));
 function fail(e) { $("#view").innerHTML = `<p>${esc(e.message)}。再読み込みしてください。</p>`; }
 route().catch(fail);
+
+document.addEventListener("change", (ev) => {
+  if (ev.target.id === "plan-budget") {
+    state.budget = Math.max(300, Math.round(Number(ev.target.value) / 100) * 100 || 3000); store.set("budget", state.budget);
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  }
+});

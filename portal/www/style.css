@@ -338,3 +338,16 @@ tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font
 .fair td { white-space: normal; }
 .fair td:first-child { font-size: 12px; }
 .pixel{margin-inline:-12px}@media(min-width:600px){.pixel{margin-inline:0}}
+.planin { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.planin input { width: 7em; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--bg); padding: 7px 12px; min-height: 36px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.planres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
+@media (min-width: 600px) { .planres { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.planres div { background: var(--head); border-radius: 6px; padding: 6px 8px; display: grid; }
+.planres span { font-size: 11px; color: var(--sub); }
+.planres b { font-size: 18px; }
+.plan td { white-space: normal; }
+.plan td .hs { white-space: normal; }
+.plan td.nw, .plan td.r { white-space: nowrap; }
