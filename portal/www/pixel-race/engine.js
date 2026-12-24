@@ -2,11 +2,11 @@
 //
 // Runs one race at a time, horse by horse, in fixed time steps. The same
 // code drives the browser animation, the in-browser "run it 1000 times"
-// tally, and the calibration script (tools/calibrate.mjs), so the win rates
-// people see are exactly what calibration matched to the win model.
+// tally, and the validation tools. Win rates are whatever comes out of the
+// races: nothing is fitted to a win model or to the odds.
 //
 // Each horse has:
-//   ability   m/s added to its top speed (set by calibration)
+//   ability   m/s added to its top speed (from its rating: tools/ability.mjs)
 //   style     where it likes to sit, 0 = leads ... 1 = last
 //   move      tendency to make ground before the straight (まくり), -1..1
 //   kick      finishing speed, seconds of last-600m edge over its fields
@@ -25,17 +25,20 @@ import { courseFor } from "./course.js";
 
 export const DT = 0.25;
 
-// Tunable constants, exported so the validation tools can try other values.
+// Tunable constants, exported so the validation tools can try other values. Set so that running
+// style, draw, closing speed and stamina matter as much as they did in 3000 real races
+// (tools/tune.py, tools/effects.py).
 export const P = {
-  FORM_TURF: 0.22, FORM_DIRT: 0.36, PACE_SD: 0.012, LEAD_PACE: 0.0, LEAD_AT: 0.15,
-  DRAFT: 0.9, EARLY_IN: 1.8, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 1.0, CONSIST: 0.0, GATE_W: 0.9, TUCK: 0.0, DRIFT_IN: 0.25, BEND_IN: 1.2, KICK_GAIN: 0.22, STAM_E: 0.03, E_SD: 0.015, WANT_SD: 0.08,
+  FORM_TURF: 0.215, FORM_DIRT: 0.36, PACE_SD: 0.012, LEAD_PACE: 0.0, LEAD_AT: 0.15,
+  DRAFT: 0.85, EARLY_IN: 2.0, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 1.0, CONSIST: 0.0, GATE_W: 0.9, TUCK: 0.8, DRIFT_IN: 1.0, EARLY_T: 40, WEAR: 0.45, KICK_GAIN: 0.22, STAM_E: 0.002, E_SD: 0.012, WANT_SD: 0.08,
+  BUDGET: 1.05,   // energy budget over the cost of running the par profile
+  SPREAD: 2.5, SPURT_STYLE: 51, SPURT_MOVE: 20, SPURT_STAM: 3, MOVE_RUN: 25.5, MOVE_GAP: 0,
 };
 
 const LANE = 1.25;           // lateral spacing between two horses side by side (m)
+const BODY = 1.0;            // the least sideways distance between two horses level with each other (m)
 const LENGTH = 2.6;          // nose-to-nose distance that counts as right behind (m)
-const SPREAD = 1.5;          // metres between preferred positions of neighbours in the order
 const START_LOSS = 1.35;     // seconds the engine's standing start costs
-const BUDGET_RATIO = 1.027;   // energy budget over the cost of running the par profile
 // how much a horse's speed swings from one race to the next (m/s, times
 // form_sd); set so the distance from winner to last matches past races
 const FORM = () => ({ "芝": P.FORM_TURF, "ダ": P.FORM_DIRT });
@@ -128,7 +131,7 @@ export function runRace(field, opts = {}) {
   let cached = CACHE.get(field);
   if (!cached || cached.course !== course.name) {
     const prof = makeProfile(field.pace || defaultPace(D, surface), D);
-    cached = { course: course.name, prof, budget: BUDGET_RATIO * parCost(course, prof) };
+    cached = { course: course.name, prof, budget: P.BUDGET * parCost(course, prof) };
     CACHE.set(field, cached);
   }
   const { prof, budget } = cached;
@@ -165,8 +168,8 @@ export function runRace(field, opts = {}) {
     cap[i] = (prof.cap * scale + (h.ability ?? 0) + 0.12 * goingWeight * (h.going ?? 0) + form) * goingSpeed;
     want[i] = clamp((h.style ?? 0.5) + P.WANT_SD * normal(rand), 0, 1);
     const move = h.move ?? 0, stam = h.stamina ?? 0;
-    moveAt[i] = Math.min(900, 0.45 * D) + 250 * longish * move + 80 * normal(rand);
-    spurtAt[i] = clamp(540 + longish * (120 * want[i] + 90 * move + 60 * stam) + 50 * normal(rand), 380, Math.min(850, 0.6 * D));
+    moveAt[i] = Math.min(900, 0.45 * D) + P.MOVE_RUN * longish * move + 80 * normal(rand);
+    spurtAt[i] = clamp(540 + longish * (P.SPURT_STYLE * want[i] + P.SPURT_MOVE * move + P.SPURT_STAM * stam) + 50 * normal(rand), 380, Math.min(850, 0.6 * D));
     kickV[i] = P.KICK_GAIN * clamp(h.kick ?? 0, -1.2, 1.5) * goingSpeed;
     e0[i] = budget * (1 + P.STAM_E * stam) * (1 + P.E_SD * normal(rand));
   }
@@ -233,11 +236,11 @@ export function runRace(field, opts = {}) {
       if (spurting) {
         target = cap[i] + kickV[i];
       } else {
-        let gapWant = want[i] * SPREAD * (H - 1);
+        let gapWant = want[i] * P.SPREAD * (H - 1);
         const move = horses[i].move ?? 0;
         if (rem < moveAt[i]) {
           const f = clamp((moveAt[i] - rem) / Math.max(moveAt[i] - spurtAt[i], 1), 0, 1);
-          gapWant *= 1 - f * clamp(0.8 + 0.25 * move, 0.3, 0.95);
+          gapWant *= 1 - f * clamp(0.8 + P.MOVE_GAP * move, 0.3, 0.95);
         }
         const push = s[i] < 700 ? 1.0 : rem < moveAt[i] ? 0.7 : 0.35;
         target += clamp((rem < moveAt[i] ? 0.12 : 0.07) * (leadS - s[i] - gapWant), s[i] < 700 ? -1.2 : -0.5, push);
@@ -263,33 +266,36 @@ export function runRace(field, opts = {}) {
         if (dy < LANE * 1.5 && ds > 0.5 && ds < 6) drafting = true;
       }
       const held = block >= 0 && gapAhead < LENGTH && v[block] < target;
-      if (held) target = Math.min(target, v[block] + 0.1 * (gapAhead - 1.2));
+      if (held) target = Math.min(target, v[block] + 0.6 * (gapAhead - LENGTH * 0.95));
       // well out of the first five in the straight: the jockey stops asking
       // (those still in the first five keep riding, however far the winner is)
       const fifth = s[idx[Math.min(4, H - 1)]];
       if (rem < 400 && fifth - s[i] > 8) target -= Math.min(2.0 * longish, 0.08 * (fifth - s[i] - 8));
 
-      // lateral movement
+      // lateral movement, never through another horse: inward toward the rail
+      // while there is room, outward to get past someone
       let dy = 0, tuckEase = 0;
-      if (held || (spurting && block >= 0 && gapAhead < 3 * LENGTH && v[block] < target)) {
-        // look for room one horse wider; inside if it is clearer
-        const out = roomAt(i, y[i] + LANE, s, y, idx, r), inside = y[i] >= LANE && roomAt(i, y[i] - LANE, s, y, idx, r);
-        if (out) dy = 1.4; else if (inside) dy = -1.4;
+      const inside = roomIn(i, s, y, idx, r), out = roomOut(i, s, y, idx, r);
+      if (out < 0) dy = Math.min(1.5, -out / DT);                    // jostled: the outer horse gives way
+      else if (t < 2.5) dy = 0;                                      // straight out of the gate
+      else if (held || (spurting && block >= 0 && gapAhead < 3 * LENGTH && v[block] < target)) {
+        if (out > LANE * 0.5) dy = 1.4; else if (inside > LANE) dy = -1.4;
       } else if (straight && P.FAN > 0 && spurting && block >= 0 && gapAhead < 4 * LENGTH) {
         // in the straight, angle out for a clear run before getting stopped
-        if (roomAt(i, y[i] + LANE, s, y, idx, r)) dy = P.FAN;
+        if (out > LANE * 0.5) dy = P.FAN;
       } else if (!straight) {
-        // early on, everyone angles in toward the rail while there is room;
-        // later only a slow drift back in
-        if (y[i] > 0.05 && roomAt(i, y[i] - LANE * 0.6, s, y, idx, r)) dy = -(t < 25 ? (tab.bend[m] ? P.BEND_IN : P.EARLY_IN) : P.DRIFT_IN);
+        const rate = t < P.EARLY_T ? P.EARLY_IN : P.DRIFT_IN;
+        if (inside > 0.02) dy = -Math.min(rate, inside / DT);
         // stuck wide with someone on the inside: a horse that does not need
         // the lead eases a little to drop in behind (P.TUCK m/s)
-        else if (P.TUCK > 0 && y[i] > LANE * 1.2 && want[i] > 0.25 && rem > 700) tuckEase = P.TUCK;
+        if (P.TUCK > 0 && y[i] > LANE * 1.2 && inside < 0.3 && want[i] > 0.2 && rem > 700) tuckEase = P.TUCK * Math.min(1, y[i] / (3 * LANE));
       }
       y[i] = clamp(y[i] + dy * DT, 0, course.width - 2);
+      // the ground by the rail is the most used (P.WEAR m/s slower at the rail)
+      if (P.WEAR) target -= P.WEAR * Math.exp(-y[i] / 2);
 
       const accel = t < 4 ? 6.0 : 0.9;
-      const decel = 0.7;
+      const decel = block >= 0 && gapAhead < LENGTH * 0.8 ? 2.5 : 0.7;   // checked hard when running up on heels
       v[i] += clamp(target - tuckEase - v[i], -decel * DT, accel * DT);
 
       let cost = (v[i] / 16) ** 3 * (1 + 35 * Math.max(grade, 0)) * DT;
@@ -336,15 +342,27 @@ function tables(course) {
   return t;
 }
 
-function roomAt(i, yy, s, y, idx, r) {
-  if (yy < 0) return false;
-  // nobody within a length either way at that lateral position
-  for (let k = Math.max(0, r - 6); k < Math.min(idx.length, r + 7); k++) {
+// Free ground inside horse i: how far it can move toward the rail (m) before
+// touching a horse alongside. Negative room outside means someone on its
+// inside is already too close and it has to give way.
+function roomIn(i, s, y, idx, r) {
+  let room = y[i];
+  for (let d = -1; d < 2; d += 2) for (let k = r + d; k >= 0 && k < idx.length; k += d) {
     const j = idx[k];
-    if (j === i) continue;
-    if (Math.abs(s[j] - s[i]) < LENGTH && Math.abs(y[j] - yy) < LANE * 0.85) return false;
+    if (Math.abs(s[j] - s[i]) >= LENGTH) break;
+    if (y[j] < y[i] || (y[j] === y[i] && j < i)) room = Math.min(room, y[i] - y[j] - BODY);
   }
-  return true;
+  return room;
+}
+function roomOut(i, s, y, idx, r) {
+  let room = 9;
+  for (let d = -1; d < 2; d += 2) for (let k = r + d; k >= 0 && k < idx.length; k += d) {
+    const j = idx[k];
+    if (Math.abs(s[j] - s[i]) >= LENGTH) break;
+    if (y[j] < y[i] || (y[j] === y[i] && j < i)) { if (y[i] - y[j] < BODY * 0.95) return y[i] - y[j] - BODY; }
+    else room = Math.min(room, y[j] - y[i] - BODY);
+  }
+  return Math.max(0, room);
 }
 
 // Run the race n times and tally win, top-3 and average position.

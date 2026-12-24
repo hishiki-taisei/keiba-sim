@@ -488,7 +488,7 @@ function simView(r) {
   if (!hs.length) return "";
   const wet = hs.some((h) => h.sim.win_soft != null), max = hs[0].sim.win;
   return `<section class="blk"><h3>展開シミュの結果（10万回）</h3>
-    <p class="small" style="margin:0 0 4px">上のドット絵とは別の計算です。過去の走りから出した能力・適性と、脚質・枠・ペースだけでレースを10万回走らせ、勝った回数を数えました。AI勝率にもオッズにも合わせていません。</p>
+    <p class="small" style="margin:0 0 4px">上のドット絵とは能力の出し方と走らせ方が違う、もう1つのシミュレーションです。過去の走りから出した能力・適性と、脚質・枠・ペースだけでレースを10万回走らせ、勝った回数を数えました。AI勝率にもオッズにも合わせていません。</p>
     <div class="tw"><table class="mini simres"><thead><tr><th>馬</th><th class="r">勝率</th><th class="r">3着内</th>${wet ? `<th class="r">稍重</th><th class="r">重</th>` : ""}</tr></thead><tbody>
     ${hs.map((h) => `<tr><td class="nw">${h.number ? waku(h.frame, h.number) + " " : ""}${esc(h.name)}</td><td class="r nw"><div class="pbar"><span class="tr"><i style="width:${(h.sim.win / max) * 100}%"></i></span><b>${pct(h.sim.win)}</b></div></td><td class="r">${pct(h.sim.place, 0)}</td>${wet ? `<td class="r">${pct(h.sim.win_soft, 0)}</td><td class="r">${pct(h.sim.win_heavy, 0)}</td>` : ""}</tr>`).join("")}
     </tbody></table></div>
@@ -507,7 +507,7 @@ function theaterView(r) {
       document.head.appendChild(s);
     }
     const drawn = r.horses.some((h) => h.number);
-    return `<p class="small sub" style="margin:0">中継風のドット絵で、このレースを走らせます。カメラは横・正面・後ろ・スタンド・ドローン・騎手目線から選べ、今がカーブか直線かも画面に出ます。各馬の脚質・末脚・スタミナで走り、${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}${r.pixel_note ? `<b>${esc(r.pixel_note)}</b>` : ""}</p>
+    return `<p class="small sub" style="margin:0">中継風のドット絵で、このレースを走らせます。カメラは横・正面・後ろ・スタンド・ドローン・騎手目線から選べ、今がカーブか直線かも画面に出ます。馬の能力は、2015年からのJRA芝レースでの着差・斤量・相手とレースの格から出しています。AIの予想、オッズ、人気は使っていません。勝率は走らせた結果です。${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}${r.pixel_note ? `<b>${esc(r.pixel_note)}</b>` : ""}</p>
     <div class="pixel"><pixel-race src="${esc(r.pixel)}"></pixel-race></div>
     ${simView(r)}`;
   }
@@ -1108,7 +1108,7 @@ function aboutView() {
     <div class="prose">
       <p>オッズ前の予想は、単勝オッズの正確さには届きません。オッズ補正後も、オッズとの差はごくわずかです。「人気より当てる」ためではなく、AIが人気より高く見ている馬（${term("期待値")}が1を超える馬）を探し、レース展開を見る道具として使ってください。</p>
       <p>確認用の期間は、版1〜3の確認で3回見ています。まったくの初見の成績ではないので、少し甘めの可能性があります。版4は、この期間ではまだ確かめていません。</p>
-      <p>レースのシミュレーションは、AI勝率とは別のものです。「展開シミュ」は過去の走りから出した能力と脚質・枠・ペースだけで走らせていて、AI勝率にもオッズにも合わせていません。だから、AIと違う結果になることがあります。海外から来た馬は日本での出走記録が少ないので、評価の材料が足りません。調教とパドックは入っていません。</p>
+      <p>レースのシミュレーションは、AI勝率とは別のもので、2つあります。「ドット絵レース」は、過去の着差・斤量・相手とレースの格から出した能力で走らせます。「展開シミュ」は過去の走りから出した能力と脚質・枠・ペースだけで走らせます。どちらもAI勝率やオッズには合わせていません。だから、AIと違う結果になることがあります。海外から来た馬は日本での出走記録が少ないので、評価の材料が足りません。調教とパドックは入っていません。</p>
     </div>`;
 }
 

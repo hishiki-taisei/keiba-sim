@@ -121,7 +121,7 @@ class PixelRace extends HTMLElement {
         <button class="snd" aria-pressed="false">🔈</button>
       </div>
       <div class="sec res"><h3>このレースの結果</h3><table class="restab"></table></div>
-      <div class="sec"><h3>出走馬　<span class="note">行か画面の馬をタップするとカメラがその馬を追います</span></h3><table class="card"></table></div>
+      <div class="sec"><h3>出走馬　<span class="note">行か画面の馬をタップするとカメラがその馬を追います</span></h3><table class="card"></table><p class="note abil"></p></div>
       <div class="sec"><h3>まとめて走らせる</h3>
         <div class="ctrl" style="padding:0 0 8px;background:none"><button class="tal">1000回走らせる</button><span class="note tnote" style="align-self:center"></span></div>
         <div class="prog"><i></i></div><div class="tout"></div></div>
@@ -282,7 +282,7 @@ class PixelRace extends HTMLElement {
   planCuts() {
     const tr = this.race.trace, D = this.course.distance, c = this.course, cuts = [];
     const cut = (t, cam) => { const l = cuts[cuts.length - 1]; if (!l || l[1] !== cam) cuts.push([t, cam]); };
-    cut(-99, "gate"); cut(2.6, "side");
+    cut(-99, "gate"); cut(2.1, "side");
     const zone = (s) => c.inHomeStraight(s) ? "home" : c.inBend(s) ? "bend" : "back";
     const cycle = { home: ["side", "stand"], back: ["stand", "side", "front"], bend: ["drone", "side", "rear"], last: ["front", "side"] };
     let z = null, since = 8, n = 0, late = false;
@@ -314,7 +314,7 @@ class PixelRace extends HTMLElement {
     switch (shot) {
       case "gate": {
         const wide = this._field.horses.length * STALL;
-        return { pos: P(15, wide * 0.5 + 7, 4.2), look: P(0, wide * 0.5 - 0.5, 0.9), f: 215 * k, cy: H * 0.52 };
+        return { pos: P(21, wide * 0.5 + 8, 4.6), look: P(2, wide * 0.5 - 0.2, 0.6), f: 275 * k, cy: H * 0.52 };
       }
       case "front": return { pos: P(F.lead + 13, F.y + 2.4, 3.5), look: P(F.lead - 9, F.y + 0.3, 1.1), f: 235 * k, cy: H * 0.47 };
       case "winner": return { pos: P(F.lead + 9, F.y + 4.5, 2.4), look: P(F.lead, F.y, 1.35), f: 235 * k, cy: H * 0.55 };
@@ -682,12 +682,13 @@ class PixelRace extends HTMLElement {
     const style = (x) => x == null ? "" : x < 0.18 ? "逃げ" : x < 0.4 ? "先行" : x < 0.7 ? "差し" : "追込";
     const rows = f.horses.map((h, i) => ({ h, i })).sort((a, b) => (a.h._num || 99) - (b.h._num || 99)).map(({ h, i }) => {
       const fc = FRAME_COLORS[h._frame] || FRAME_COLORS[1];
-      const p = h.p_model ?? null;
+      const pw = h.power;
       return `<tr data-i="${i}" class="${i === this.follow ? "sel" : ""}"><td><span class="num" style="background:${fc[0]};color:${fc[1]}">${h._num || "-"}</span></td>
         <td><span class="nm">${esc(h.name)}</span><br><span class="note">${esc(h.jockey || "")}</span></td>
-        <td>${style(h.style)}</td><td class="r">${p != null ? (100 * p).toFixed(1) + "%" : ""}</td></tr>`;
+        <td>${style(h.style)}</td><td class="r">${pw != null ? `${pw >= 0 ? "+" : "−"}${Math.abs(pw).toFixed(2)}` : ""}</td><td class="r">${h.sim_win != null ? (100 * h.sim_win).toFixed(1) + "%" : ""}</td></tr>`;
     }).join("");
-    el.innerHTML = `<tr><th>${this.fixedGates ? "番" : "番<br><span class=note>抽選</span>"}</th><th>馬・騎手</th><th>脚質</th><th class="r">AI勝率</th></tr>${rows}`;
+    this.$(".abil").textContent = f.sim_runs ? `能力は、出走馬の平均より何秒速いか。各馬の過去の着差・斤量・相手とレースの格から出しています。勝率は、この能力で${f.sim_runs.toLocaleString()}回走らせて勝った割合（ペースおまかせ・${f.going || "良"}）です。AIの予想やオッズは使っていません。` : "";
+    el.innerHTML = `<tr><th>${this.fixedGates ? "番" : "番<br><span class=note>抽選</span>"}</th><th>馬・騎手</th><th>脚質</th><th class="r">能力</th><th class="r">勝率</th></tr>${rows}`;
     el.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => {
       const i = +tr.dataset.i; this.follow = this.follow === i ? -1 : i; this.renderCard();
       this.say(this.follow >= 0 ? `カメラは${f.horses[i].name}を追います` : "カメラは先頭集団を追います");
@@ -723,8 +724,7 @@ class PixelRace extends HTMLElement {
     const maxW = Math.max(...win) / n;
     const rows = idx.map(i => `<tr><td>${this.fixedGates ? nmi(i) + " " : ""}<span class="nm">${esc(f.horses[i].name)}</span></td>
       <td class="r">${(100 * win[i] / n).toFixed(1)}%</td><td class="wide"><div class="bar"><i style="width:${100 * win[i] / n / maxW}%"></i></div></td>
-      <td class="r">${(100 * top3[i] / n).toFixed(0)}%</td><td class="r">${(rk[i] / n).toFixed(1)}</td><td class="r wide">${(c4[i] / n).toFixed(1)}</td>
-      <td class="r">${f.horses[i].p_model != null ? (100 * f.horses[i].p_model).toFixed(1) + "%" : ""}${f.horses[i].p_top3_model != null ? `<br><span class="note">${(100 * f.horses[i].p_top3_model).toFixed(0)}%</span>` : ""}</td></tr>`).join("");
+      <td class="r">${(100 * top3[i] / n).toFixed(0)}%</td><td class="r">${(rk[i] / n).toFixed(1)}</td><td class="r wide">${(c4[i] / n).toFixed(1)}</td></tr>`).join("");
     // exacta and trifecta chances from a smooth model fitted to the runs:
     // the win chances, then separate strengths for the 2nd and 3rd picks set
     // so each horse's top-2 and top-3 rates match the runs (counting single
@@ -732,11 +732,11 @@ class PixelRace extends HTMLElement {
     const { exacta, trifecta } = orderModel(win, top2, top3, n);
     const topList = (list, k, sep) => list.slice(0, k).map(([key, pr]) =>
       `<tr><td class="combo">${key.map(nmi).join(sep)}</td><td class="r">${(100 * pr).toFixed(1)}%</td><td class="r">${(1 / pr).toFixed(0)}倍</td></tr>`).join("");
-    this.$(".tout").innerHTML = `<table><tr><th>馬</th><th class="r">勝率</th><th class="wide"></th><th class="r">3着内</th><th class="r">平均着順</th><th class="r wide">4角</th><th class="r">AI勝率${f.horses.some(h => h.p_top3_model != null) ? "<br>3着内" : ""}</th></tr>${rows}</table>
+    this.$(".tout").innerHTML = `<table><tr><th>馬</th><th class="r">勝率</th><th class="wide"></th><th class="r">3着内</th><th class="r">平均着順</th><th class="r wide">4角</th></tr>${rows}</table>
       <div class="grid2" style="margin-top:10px">
       <div><h3>馬単 上位</h3><table><tr><th>1着→2着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(exacta, 8, " → ")}</table></div>
       <div><h3>3連単 上位</h3><table><tr><th>1→2→3着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(trifecta, 8, " → ")}</table></div></div>
-      <p class="note">勝ち馬が4コーナーで3番手以内にいた割合：${(100 * frontWins / n).toFixed(0)}%。「目安」はこの確率なら損をしないオッズ（1÷確率）。勝率はAIの勝率に合わせてあり、2・3着の並びは展開の再現から出ています。</p>`;
+      <p class="note">勝ち馬が4コーナーで3番手以内にいた割合：${(100 * frontWins / n).toFixed(0)}%。「目安」はこの確率なら損をしないオッズ（1÷確率）。勝率は走らせた結果そのもので、AIの予想やオッズには合わせていません。</p>`;
     this.$(".tnote").textContent = `${n}回・ペース${{ auto: "おまかせ", slow: "スロー", mid: "平均", fast: "ハイ" }[this.paceSel]}・${opts.going}`;
   }
 
