@@ -121,7 +121,7 @@ async function route() {
       await liveOdds(state.race);
       state.open = null;
       state.sort = state.race.horses.some((x) => x.number) ? { key: "num", dir: 1 } : { key: "ai", dir: -1 };
-      if (!["card", "look", "pp", "ai", "trend", "race", "data", "result", "bet"].includes(state.tab) || (state.tab === "trend" && !state.race.trends_file) || (state.tab === "ai" && !state.race.has_ai) || (state.tab === "race" && !state.race.theater && !state.race.replay) || (state.tab === "result" && !done(state.race))) state.tab = "card";
+      if (!["card", "look", "pp", "ai", "trend", "race", "data", "result", "bet"].includes(state.tab) || (state.tab === "trend" && !state.race.trends_file) || (state.tab === "ai" && !state.race.has_ai) || (state.tab === "race" && !state.race.pixel && !state.race.theater && !state.race.replay) || (state.tab === "result" && !done(state.race))) state.tab = "card";
     }
   } else state.race = null;
   const f = state.index.featured?.[0];
@@ -207,7 +207,7 @@ function heroView(f, r) {
     <div class="hero-links">
       <a class="btn" href="#r${f.race_id}" data-go="ai">AI予想の詳細</a>
       ${r?.trends_file ? `<a class="btn" href="#r${f.race_id}" data-go="trend">過去の傾向</a>` : ""}
-      ${r?.replay || r?.theater ? `<a class="btn" href="#r${f.race_id}" data-go="race">▶ レースを見る</a>` : ""}
+      ${r?.pixel || r?.replay || r?.theater ? `<a class="btn" href="#r${f.race_id}" data-go="race">▶ レースを見る</a>` : ""}
       <a class="btn" href="#r${f.race_id}" data-go="card">出馬表・印</a>
     </div>
     ${r?.note ? `<p class="small sub" style="margin:0">${r.note}</p>` : ""}
@@ -250,7 +250,7 @@ function raceView(r) {
   const view = { card: cardView, look: lookView, pp: ppView, ai: aiView, trend: trendView, race: theaterView, data: dataView, result: resultView, bet: betView }[state.tab](r);
   return `${raceNav(r)}${raceHead(r)}
     ${r.note ? `<p class="notice" style="margin:0">※${esc(r.note)}</p>` : ""}
-    ${r.replay || r.theater ? `<div class="racebtn"><button type="button" class="btn${state.tab === "race" ? " on" : ""}" data-tab="race">▶ ${r.pixel ? "ドット絵でレースを見る" : r.replay ? "レース再現" : "展開"}${r.pixel ? "" : "を見る"}</button><span class="small sub">脚質と枠からレースを走らせます</span></div>` : ""}
+    ${r.pixel || r.replay || r.theater ? `<div class="racebtn"><button type="button" class="btn${state.tab === "race" ? " on" : ""}" data-tab="race">▶ ${r.pixel ? "ドット絵でレースを見る" : r.replay ? "レース再現" : "展開"}${r.pixel ? "" : "を見る"}</button><span class="small sub">脚質と枠からレースを走らせます</span></div>` : ""}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join("")}</div>
     ${view}`;
 }
@@ -403,7 +403,7 @@ function detail(h, r) {
   return `<div class="dgrid wide">
     <div><h4>チェック項目</h4>${checkTable(h.checks)}<p class="small sub" style="margin:4px 0 0">${CHECK_NOTE}</p></div>
     <div>
-      ${h.p_ai != null ? `<h4>確率</h4><dl class="kv"><dt>${term("AI勝率")}</dt><dd>${pct(h.p_ai)}</dd>${h.p_place != null ? `<dt>${term("3着内率")}</dt><dd>${pct(h.p_place)}</dd>` : ""}</dl>` : ""}
+      ${h.p_ai != null ? `<h4>確率</h4><dl class="kv"><dt>${term("AI勝率")}</dt><dd>${pct(h.p_ai)}</dd>${(h.p_top3 ?? h.p_place) != null ? `<dt>${term("3着内率")}</dt><dd>${pct(h.p_top3 ?? h.p_place)}</dd>` : ""}</dl>` : ""}
       <h4 style="margin-top:8px">成績（1着-2着-3着-着外）</h4><dl class="kv">
       <dt>全成績</dt><dd>${rec(h.records.all)}</dd>
       <dt>獲得賞金</dt><dd>${(h.prize ?? 0).toLocaleString()}万円</dd>
@@ -481,11 +481,25 @@ function ppView(r) {
     <p class="small sub" style="margin:0">着順の背景：1着は赤、2着は青、3着は緑。「上」は${term("上がり")}、赤字はメンバー最速。「差」は勝ち馬との${term("着差", "タイム差")}。</p>`;
 }
 
+// The pipeline's own race simulation: its win rates are counted from the runs, never
+// set from the AI or the odds, so they are shown here and not in the AI table.
+function simView(r) {
+  const hs = r.horses.filter((h) => h.sim).sort((a, b) => b.sim.win - a.sim.win);
+  if (!hs.length) return "";
+  const wet = hs.some((h) => h.sim.win_soft != null), max = hs[0].sim.win;
+  return `<section class="blk"><h3>展開シミュの結果（10万回）</h3>
+    <p class="small" style="margin:0 0 4px">上のドット絵とは別の計算です。過去の走りから出した能力・適性と、脚質・枠・ペースだけでレースを10万回走らせ、勝った回数を数えました。AI勝率にもオッズにも合わせていません。</p>
+    <div class="tw"><table class="mini simres"><thead><tr><th>馬</th><th class="r">勝率</th><th class="r">3着内</th>${wet ? `<th class="r">稍重</th><th class="r">重</th>` : ""}</tr></thead><tbody>
+    ${hs.map((h) => `<tr><td class="nw">${h.number ? waku(h.frame, h.number) + " " : ""}${esc(h.name)}</td><td class="r nw"><div class="pbar"><span class="tr"><i style="width:${(h.sim.win / max) * 100}%"></i></span><b>${pct(h.sim.win)}</b></div></td><td class="r">${pct(h.sim.place, 0)}</td>${wet ? `<td class="r">${pct(h.sim.win_soft, 0)}</td><td class="r">${pct(h.sim.win_heavy, 0)}</td>` : ""}</tr>`).join("")}
+    </tbody></table></div>
+    <p class="small sub" style="margin:2px 0 0">勝率と3着内率は良馬場、右の2列は馬場が変わったときの勝率です。</p></section>`;
+}
+
 // --- 展開 (the race replay, the same component as theater/)
 let theaterLoaded = false;
 let pixelLoaded = false;
 function theaterView(r) {
-  if (r.pixel && state.view !== "top") {
+  if (r.pixel) {
     if (!pixelLoaded) {
       pixelLoaded = true;
       const s = document.createElement("script");
@@ -493,9 +507,9 @@ function theaterView(r) {
       document.head.appendChild(s);
     }
     const drawn = r.horses.some((h) => h.number);
-    return `<p class="small sub" style="margin:0">中継風のドット絵で、このレースを走らせます。カメラは横・正面・後ろ・スタンド・ドローン・騎手目線から選べ、今がカーブか直線かも画面に出ます。各馬の脚質・末脚・スタミナで走り、何千回も走らせるとAI勝率どおりの割合で勝つように強さを合わせてあります。<b>${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}${r.odds_time ? "" : "AI勝率はオッズが出る前の予想で、オッズが出たら強さも合わせ直します。"}</b></p>
+    return `<p class="small sub" style="margin:0">中継風のドット絵で、このレースを走らせます。カメラは横・正面・後ろ・スタンド・ドローン・騎手目線から選べ、今がカーブか直線かも画面に出ます。各馬の脚質・末脚・スタミナで走り、${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}${r.pixel_note ? `<b>${esc(r.pixel_note)}</b>` : ""}</p>
     <div class="pixel"><pixel-race src="${esc(r.pixel)}"></pixel-race></div>
-    ${r.theater ? `<p class="small" style="margin:0"><button type="button" class="linkbtn" data-view="top">真上から見る版（コース全体の位置取り）</button></p>` : ""}`;
+    ${simView(r)}`;
   }
   if (r.replay) {
     return `<p class="small sub" style="margin:0">各馬の巡航速度・スタミナ・最高速度・脚質と枠順でコースを走らせます。勝率はどこにも入力しておらず、「1000回走らせる」の勝率は走らせた結果を数えたものです（AI予想タブの「展開シミュ」と同じしくみ）。馬場は今日の発表に合わせてあり、再現の中で切り替えられます。</p>
@@ -507,7 +521,7 @@ function theaterView(r) {
     s.type = "module"; s.src = "theater/player.js";
     document.head.appendChild(s);
   }
-  return `${r.pixel ? `<p class="small" style="margin:0"><button type="button" class="linkbtn" data-view="pixel">ドット絵の中継に戻る</button></p>` : ""}<p class="small sub" style="margin:0">各馬の${term("脚質")}・末脚・スタミナでコースを走らせます。「もう一回」で毎回違うレースになり、何千回も走らせるとAI勝率どおりの割合で勝つように合わせてあります。ペースや馬場を変えると、得意不得意で勝率が動きます。</p>
+  return `<p class="small sub" style="margin:0">各馬の${term("脚質")}・末脚・スタミナでコースを走らせます。「もう一回」で毎回違うレースになり、何千回も走らせるとAI勝率どおりの割合で勝つように合わせてあります。ペースや馬場を変えると、得意不得意で勝率が動きます。</p>
     <div class="theater"><race-theater src="${esc(r.theater)}"></race-theater></div>`;
 }
 
@@ -527,7 +541,7 @@ function aiView(r) {
   const hs = r.horses.filter((h) => h.p_ai != null).sort((a, b) => b.p_ai - a.p_ai);
   const max = Math.max(...hs.map((h) => Math.max(h.p_ai, h.p_market ?? 0)), 0.01);
   const hasNum = hs.some((h) => h.number), hasOdds = hs.some((h) => h.odds);
-  const hasAb = hs.some((h) => h.p_ability != null), hasSim = hs.some((h) => h.sim);
+  const hasAb = hs.some((h) => h.p_ability != null), hasSim = !r.pixel && hs.some((h) => h.sim);  // with the pixel race, the simulation has its own table (simView)
   const simSame = hasSim && hs.every((h) => !h.sim || Math.abs(h.sim.win - h.p_ai) < 0.002);  // the sim is the AI itself: show only the going columns
   const ev = (h) => (h.odds ? h.p_ai * h.odds : null);
   const rows = hs.map((h, i) => {
@@ -1086,7 +1100,6 @@ function aboutView() {
       <li><b>確率に直す</b><p>決定木をたくさん足し合わせるモデル（勾配ブースティング）を、2016年以降の芝の全レースで学習しました。勝ち馬だけでなく、過去のレースの確定オッズもお手本にしています。使う項目の違う2つのモデルの平均がAI勝率です。</p></li>
       <li><b>オッズ補正（オッズが出たあと）</b><p>オッズには大勢の予想が集まっているので、オッズの確率を出発点にして、AIは「オッズのずれ」だけを直します。</p></li>
       <li><b>3着内率を出す</b><p>AI勝率をもとに着順を20万回くじ引きし、3着以内に入った割合を数えます。2着・3着では人気馬が少し来にくくなる傾向も入れています。</p></li>
-      <li><b>ドット絵レースの強さを合わせる</b><p>脚質・末脚・スタミナは過去の走りから決め、何千回も走らせたときの勝率がAI勝率に近くなるように、馬ごとの強さを調整しています。</p></li>
     </ol>
     <h2 class="sec">テストの成績（対数損失）</h2>
     <p class="small sub" style="margin:0">勝った馬にどれだけ高い確率をつけていたかを測る数字で、低いほど正確です。どのレースも、それより前の年で学習したモデルで予想しています。</p>
@@ -1095,7 +1108,7 @@ function aboutView() {
     <div class="prose">
       <p>オッズ前の予想は、単勝オッズの正確さには届きません。オッズ補正後も、オッズとの差はごくわずかです。「人気より当てる」ためではなく、AIが人気より高く見ている馬（${term("期待値")}が1を超える馬）を探し、レース展開を見る道具として使ってください。</p>
       <p>確認用の期間は、版1〜3の確認で3回見ています。まったくの初見の成績ではないので、少し甘めの可能性があります。版4は、この期間ではまだ確かめていません。</p>
-      <p>「展開シミュ」は、脚質とペースを入れてレースを走らせる別の予想パイプラインです。海外から来た馬は日本での出走記録が少ないので、評価の材料が足りません。調教とパドックは入っていません。</p>
+      <p>レースのシミュレーションは、AI勝率とは別のものです。「展開シミュ」は過去の走りから出した能力と脚質・枠・ペースだけで走らせていて、AI勝率にもオッズにも合わせていません。だから、AIと違う結果になることがあります。海外から来た馬は日本での出走記録が少ないので、評価の材料が足りません。調教とパドックは入っていません。</p>
     </div>`;
 }
 
@@ -1132,8 +1145,6 @@ document.addEventListener("click", (ev) => {
   }
   const st = t.closest("[data-style]");
   if (st) { state.style = st.dataset.style; store.set("style", state.style); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
-  const vw = t.closest("[data-view]");
-  if (vw) { state.view = vw.dataset.view; return render(); }
   const go = t.closest("[data-go]");
   if (go) state.tab = go.dataset.go;  // the link then opens the race on that tab
   const day = t.closest("[data-day]");

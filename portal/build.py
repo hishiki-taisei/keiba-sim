@@ -920,6 +920,7 @@ def main():
                     help="gate-aware race simulation for the featured race (optional)")
     ap.add_argument("--today", default=f"/mnt/project-files/keiba-sim/betting/predictions/{KIKKA['date']}.csv",
                     help="betting model's predictions for the race day of the featured race (optional)")
+    ap.add_argument("--pixel-note", default="", help="caveat shown above the pixel race")
     ap.add_argument("--ai-note", default="", help="explanation of the AI win rate shown under the AI table")
     ap.add_argument("--featured-only", action="store_true", help="rebuild only the upcoming race (fast)")
     args = ap.parse_args()
@@ -1024,7 +1025,10 @@ def main():
         t3 = pd.read_csv(ai_win).set_index("horse_name")["p_top3"]
         for h in kikka["horses"]:
             h["p_top3"] = num(t3.get(h["name"]), 4)
-    kikka["theater"] = copy_theater(args.featured)
+    if args.pixel_note:
+        kikka["pixel_note"] = args.pixel_note
+    if "pixel" not in kikka:  # the top-down replay is tuned to the AI's win rates; the pixel race replaces it
+        kikka["theater"] = copy_theater(args.featured)
     if (OUT.parent / "replay.html").exists():  # the gate-aware race replay (published by its own thread), on the day's going
         turf = [x for x in kikka.get("baba", {}).get("same_day", []) if x["surface"] == "芝"]
         going = GOING_SHORT.get(turf[-1]["going"], turf[-1]["going"]) if turf else None
