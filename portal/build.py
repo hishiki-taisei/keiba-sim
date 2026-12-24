@@ -48,7 +48,7 @@ KIKKA = {
 }
 FEATURED_KEY = "有馬記念"
 # Before the draw the card lists every nominated horse; keep only the ones
-# expected to run (status 出走見込み in the shared entries list).
+# expected to run (status starting with 出走 in the shared entries list).
 ENTRIES = Path("/mnt/project-files/keiba-sim/arima2026/entries.csv")
 
 # Simplified sire lines, keyed by the sire's sire (or the sire itself).
@@ -935,9 +935,13 @@ def main():
     if (card / "shutuba.html").exists():
         ent, odds_time = card_entries(card, set_weight=False)
         if ent["number"].isna().all() and ENTRIES.exists():
-            keep = pd.read_csv(ENTRIES)
-            keep = set(keep.loc[keep["status"].str.startswith("出走見込み"), "horse_name"])
-            ent = ent[ent["horse_name"].isin(keep)].reset_index(drop=True)
+            keep = pd.read_csv(ENTRIES, dtype={"horse_id": str})
+            keep = keep[keep["status"].str.startswith("出走")].set_index("horse_id")
+            ent = ent[ent["horse_id"].isin(keep.index)].reset_index(drop=True)
+            if keep["number"].notna().all():  # drawn, but the saved card is from before the draw
+                ent["number"] = ent["horse_id"].map(keep["number"]).astype(int)
+                ent["frame"] = ent["horse_id"].map(keep["frame"]).astype(int)
+                ent = ent.sort_values("number").reset_index(drop=True)
         names = list(ent["horse_name"])
         last_run = df[df["horse_id"].isin(ent["horse_id"])].groupby("horse_id").tail(1).set_index("horse_id")
         ent = ent.merge(horses.drop(columns=["name"]), on="horse_id", how="left")

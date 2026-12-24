@@ -113,7 +113,7 @@ def main():
 
     # this year's runners in the same groups
     ent = pd.read_csv(a.entries, dtype={"horse_id": str})
-    ent = ent[ent["status"].str.startswith("出走見込み") | ent["number"].notna()]
+    ent = ent[ent["status"].str.startswith("出走")]
     last = runs[runs["date"] < DATE].groupby("horse_id").tail(1).set_index("horse_id")
     rate = {t["key"]: {r["key"]: r for r in t["rows"]} for t in tables}
     mine = []

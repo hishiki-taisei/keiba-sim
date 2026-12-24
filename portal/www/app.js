@@ -582,7 +582,7 @@ function trendView(r) {
   return `<p style="margin:0">${esc(T.years)}の${T.n_races}回の${esc(short(title(r)))}で、3着以内に入った馬の共通点です。全体の3着内率は<b>${pct(base, 0)}</b>で、その1.3倍以上を＋（緑）、0.7倍以下を－（赤）にしています。</p>
     <section class="blk"><h3>今年の出走馬と過去の傾向</h3>
     <div class="tw"><table class="trendfit"><thead><tr><th>馬</th><th class="c">合計</th><th>当てはまる傾向（過去の3着内率）</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="small sub" style="margin:4px 0 0">馬番は枠順の発表後に入ります。出走が8頭未満の区分は使っていません。過去11回だけの数なので、偶然の偏りも含みます。AI勝率とは別の、昔ながらの「傾向読み」の参考です。</p></section>
+    <p class="small sub" style="margin:4px 0 0">${r.horses.some((h) => h.number) ? "" : "馬番は枠順の発表後に入ります。"}出走が8頭未満の区分は使っていません。過去11回だけの数なので、偶然の偏りも含みます。AI勝率とは別の、昔ながらの「傾向読み」の参考です。</p></section>
     ${T.tables.map(tbl).join("")}
     <section class="blk"><h3>過去の1〜3着</h3><div class="tw"><table class="podium"><thead><tr><th>年</th><th>1着</th><th>2着</th><th>3着</th></tr></thead><tbody>${pod}</tbody></table></div>
     <p class="small sub" style="margin:4px 0 0">前走は「レース名 着順」です。</p></section>`;

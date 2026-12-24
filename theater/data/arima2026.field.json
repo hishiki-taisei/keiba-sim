@@ -137,7 +137,7 @@
   {
    "name": "ダノンデサイル",
    "jockey": "戸崎圭",
-   "gate": null,
+   "gate": 2,
    "p_model": 0.2125,
    "horse_id": "2021105143",
    "style": 0.54,
@@ -204,7 +204,7 @@
   {
    "name": "クロワデュノール",
    "jockey": "Ｃデムーロ",
-   "gate": null,
+   "gate": 1,
    "p_model": 0.1952,
    "horse_id": "2022105102",
    "style": 0.303,
@@ -271,7 +271,7 @@
   {
    "name": "マスカレードボール",
    "jockey": "ルメール",
-   "gate": null,
+   "gate": 10,
    "p_model": 0.181,
    "horse_id": "2022105519",
    "style": 0.523,
@@ -338,7 +338,7 @@
   {
    "name": "ロブチェン",
    "jockey": "松山",
-   "gate": null,
+   "gate": 13,
    "p_model": 0.0819,
    "horse_id": "2023107089",
    "style": 0.41,
@@ -405,7 +405,7 @@
   {
    "name": "レガレイラ",
    "jockey": "岩田望",
-   "gate": null,
+   "gate": 11,
    "p_model": 0.0814,
    "horse_id": "2021105898",
    "style": 0.519,
@@ -472,7 +472,7 @@
   {
    "name": "バステール",
    "jockey": "川田",
-   "gate": null,
+   "gate": 15,
    "p_model": 0.0601,
    "horse_id": "2023107247",
    "style": 0.796,
@@ -539,7 +539,7 @@
   {
    "name": "メイショウタバル",
    "jockey": "武豊",
-   "gate": null,
+   "gate": 8,
    "p_model": 0.0584,
    "horse_id": "2021103272",
    "style": 0.127,
@@ -606,7 +606,7 @@
   {
    "name": "ゴリアット",
    "jockey": "スミヨン",
-   "gate": null,
+   "gate": 16,
    "p_model": 0.0363,
    "horse_id": "2020190005",
    "style": 0.522,
@@ -643,7 +643,7 @@
   {
    "name": "ヘデントール",
    "jockey": "プーシャン",
-   "gate": null,
+   "gate": 12,
    "p_model": 0.0249,
    "horse_id": "2021105521",
    "style": 0.622,
@@ -710,7 +710,7 @@
   {
    "name": "ジュウリョクピエロ",
    "jockey": "今村",
-   "gate": null,
+   "gate": 14,
    "p_model": 0.0241,
    "horse_id": "2023102979",
    "style": 0.701,
@@ -777,7 +777,7 @@
   {
    "name": "エコロディノス",
    "jockey": "田口",
-   "gate": null,
+   "gate": 3,
    "p_model": 0.0124,
    "horse_id": "2022105073",
    "style": 0.213,
@@ -844,7 +844,7 @@
   {
    "name": "アドマイヤテラ",
    "jockey": "岩田康",
-   "gate": null,
+   "gate": 4,
    "p_model": 0.011,
    "horse_id": "2021105369",
    "style": 0.481,
@@ -911,7 +911,7 @@
   {
    "name": "コスモキュランダ",
    "jockey": "丹内",
-   "gate": null,
+   "gate": 7,
    "p_model": 0.0068,
    "horse_id": "2021106787",
    "style": 0.209,
@@ -978,7 +978,7 @@
   {
    "name": "ファミリータイム",
    "jockey": "菅原明",
-   "gate": null,
+   "gate": 5,
    "p_model": 0.0066,
    "horse_id": "2021100651",
    "style": 0.3,
@@ -1045,7 +1045,7 @@
   {
    "name": "スティンガーグラス",
    "jockey": "マーカンド",
-   "gate": null,
+   "gate": 9,
    "p_model": 0.0051,
    "horse_id": "2021105829",
    "style": 0.61,
@@ -1112,7 +1112,7 @@
   {
    "name": "ヴェルテンベルク",
    "jockey": "横山典",
-   "gate": null,
+   "gate": 6,
    "p_model": 0.0023,
    "horse_id": "2020103060",
    "style": 0.748,
