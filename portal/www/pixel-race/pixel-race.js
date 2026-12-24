@@ -122,7 +122,7 @@ class PixelRace extends HTMLElement {
       </div>
       <div class="sec res"><h3>このレースの結果</h3><table class="restab"></table></div>
       <div class="sec"><h3>出走馬　<span class="note">行か画面の馬をタップするとカメラがその馬を追います</span></h3><table class="card"></table><p class="note abil"></p></div>
-      <div class="sec"><h3>まとめて走らせる</h3>
+      <div class="sec" style="display:none"><h3>まとめて走らせる</h3>
         <div class="ctrl" style="padding:0 0 8px;background:none"><button class="tal">1000回走らせる</button><span class="note tnote" style="align-self:center"></span></div>
         <div class="prog"><i></i></div><div class="tout"></div></div>
     </div>`;
@@ -685,10 +685,10 @@ class PixelRace extends HTMLElement {
       const pw = h.power;
       return `<tr data-i="${i}" class="${i === this.follow ? "sel" : ""}"><td><span class="num" style="background:${fc[0]};color:${fc[1]}">${h._num || "-"}</span></td>
         <td><span class="nm">${esc(h.name)}</span><br><span class="note">${esc(h.jockey || "")}</span></td>
-        <td>${style(h.style)}</td><td class="r">${pw != null ? `${pw >= 0 ? "+" : "−"}${Math.abs(pw).toFixed(2)}` : ""}</td><td class="r">${h.sim_win != null ? (100 * h.sim_win).toFixed(1) + "%" : ""}</td></tr>`;
+        <td>${style(h.style)}</td><td class="r">${pw != null ? `${pw >= 0 ? "+" : "−"}${Math.abs(pw).toFixed(2)}` : ""}</td></tr>`;
     }).join("");
-    this.$(".abil").textContent = f.sim_runs ? `能力は、出走馬の平均より何秒速いか。各馬の過去の着差・斤量・相手とレースの格から出しています。勝率は、この能力で${f.sim_runs.toLocaleString()}回走らせて勝った割合（ペースおまかせ・${f.going || "良"}）です。AIの予想やオッズは使っていません。` : "";
-    el.innerHTML = `<tr><th>${this.fixedGates ? "番" : "番<br><span class=note>抽選</span>"}</th><th>馬・騎手</th><th>脚質</th><th class="r">能力</th><th class="r">勝率</th></tr>${rows}`;
+    this.$(".abil").textContent = f.horses.some((h) => h.power != null) ? `能力は、出走馬の平均より何秒速いか。各馬の過去の着差・斤量・相手とレースの格から出しています。AIの予想やオッズは使っていません。` : "";
+    el.innerHTML = `<tr><th>${this.fixedGates ? "番" : "番<br><span class=note>抽選</span>"}</th><th>馬・騎手</th><th>脚質</th><th class="r">能力</th></tr>${rows}`;
     el.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => {
       const i = +tr.dataset.i; this.follow = this.follow === i ? -1 : i; this.renderCard();
       this.say(this.follow >= 0 ? `カメラは${f.horses[i].name}を追います` : "カメラは先頭集団を追います");

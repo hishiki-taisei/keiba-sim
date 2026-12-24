@@ -13,4 +13,4 @@
 6. ドット絵レース：/mnt/project-files/keiba-sim/pixel-race/web/*.js（course, engine, sprites, horse3d, view3d, pixel-race）を portal/www/pixel-race/ にコピー（scene.js は廃止）。
    能力値 pixel-race/web/data/arima2026.json もドット絵のスレッドが作ったものをそのままコピーする。
    シミュレーションの勝率をAI勝率に合わせる調整はしない（12/24 taiseiさんの指示）。注意書きは PIXEL_NOTE="…" ./portal/arima_refresh.sh で出す。
-
+7. シミュの勝率（ドット絵・展開シミュ）はうまミルに載せない（12/24 taiseiさんの希望）。ドット絵側は portal/hide_sim_rates.py が消す。arima_sim.csv は残してあるが使っていない。

@@ -15,7 +15,7 @@ const ymd = (s) => { const d = new Date(s + "T00:00:00"); return `${d.getFullYea
 const TERMS = {
   "AI勝率": "過去のレース結果から学習したモデルが出した、1着になる確率。出走馬全員分を足すと100%。当日のオッズは使っていません。計算方法は「AIの仕組み」ページにあります。",
   "3着内率": "3着以内に入る確率、または入った割合。",
-  "展開": "各馬の脚質・末脚・スタミナでコース上のレースを再現したもの。何千回も走らせて3着内率を出しています。",
+  "展開": "各馬の脚質・末脚・スタミナでコース上のレースを再現したもの。走るたびに結果は変わります。",
   "単勝": "1着の馬を当てる馬券。数字は100円が何倍になるか。",
   "複勝": "3着以内に入る馬を当てる馬券。",
   "馬連": "1着と2着の2頭を順不同で当てる馬券。",
@@ -481,20 +481,6 @@ function ppView(r) {
     <p class="small sub" style="margin:0">着順の背景：1着は赤、2着は青、3着は緑。「上」は${term("上がり")}、赤字はメンバー最速。「差」は勝ち馬との${term("着差", "タイム差")}。</p>`;
 }
 
-// The pipeline's own race simulation: its win rates are counted from the runs, never
-// set from the AI or the odds, so they are shown here and not in the AI table.
-function simView(r) {
-  const hs = r.horses.filter((h) => h.sim).sort((a, b) => b.sim.win - a.sim.win);
-  if (!hs.length) return "";
-  const wet = hs.some((h) => h.sim.win_soft != null), max = hs[0].sim.win;
-  return `<section class="blk"><h3>展開シミュの結果（10万回）</h3>
-    <p class="small" style="margin:0 0 4px">上のドット絵とは能力の出し方と走らせ方が違う、もう1つのシミュレーションです。過去の走りから出した能力・適性と、脚質・枠・ペースだけでレースを10万回走らせ、勝った回数を数えました。AI勝率にもオッズにも合わせていません。</p>
-    <div class="tw"><table class="mini simres"><thead><tr><th>馬</th><th class="r">勝率</th><th class="r">3着内</th>${wet ? `<th class="r">稍重</th><th class="r">重</th>` : ""}</tr></thead><tbody>
-    ${hs.map((h) => `<tr><td class="nw">${h.number ? waku(h.frame, h.number) + " " : ""}${esc(h.name)}</td><td class="r nw"><div class="pbar"><span class="tr"><i style="width:${(h.sim.win / max) * 100}%"></i></span><b>${pct(h.sim.win)}</b></div></td><td class="r">${pct(h.sim.place, 0)}</td>${wet ? `<td class="r">${pct(h.sim.win_soft, 0)}</td><td class="r">${pct(h.sim.win_heavy, 0)}</td>` : ""}</tr>`).join("")}
-    </tbody></table></div>
-    <p class="small sub" style="margin:2px 0 0">勝率と3着内率は良馬場、右の2列は馬場が変わったときの勝率です。</p></section>`;
-}
-
 // --- 展開 (the race replay, the same component as theater/)
 let theaterLoaded = false;
 let pixelLoaded = false;
@@ -507,9 +493,8 @@ function theaterView(r) {
       document.head.appendChild(s);
     }
     const drawn = r.horses.some((h) => h.number);
-    return `<p class="small sub" style="margin:0">中継風のドット絵で、このレースを走らせます。カメラは横・正面・後ろ・スタンド・ドローン・騎手目線から選べ、今がカーブか直線かも画面に出ます。馬の能力は、2015年からのJRA芝レースでの着差・斤量・相手とレースの格から出しています。AIの予想、オッズ、人気は使っていません。勝率は走らせた結果です。${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}${r.pixel_note ? `<b>${esc(r.pixel_note)}</b>` : ""}</p>
-    <div class="pixel"><pixel-race src="${esc(r.pixel)}"></pixel-race></div>
-    ${simView(r)}`;
+    return `<p class="small sub" style="margin:0">中継風のドット絵で、このレースを走らせます。カメラは横・正面・後ろ・スタンド・ドローン・騎手目線から選べ、今がカーブか直線かも画面に出ます。馬の能力は、2015年からのJRA芝レースでの着差・斤量・相手とレースの格から出しています。AIの予想、オッズ、人気は使っていません。走るたびに結果は変わります。${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}${r.pixel_note ? `<b>${esc(r.pixel_note)}</b>` : ""}</p>
+    <div class="pixel"><pixel-race src="${esc(r.pixel)}"></pixel-race></div>`;
   }
   if (r.replay) {
     return `<p class="small sub" style="margin:0">各馬の巡航速度・スタミナ・最高速度・脚質と枠順でコースを走らせます。勝率はどこにも入力しておらず、「1000回走らせる」の勝率は走らせた結果を数えたものです（AI予想タブの「展開シミュ」と同じしくみ）。馬場は今日の発表に合わせてあり、再現の中で切り替えられます。</p>
@@ -541,7 +526,7 @@ function aiView(r) {
   const hs = r.horses.filter((h) => h.p_ai != null).sort((a, b) => b.p_ai - a.p_ai);
   const max = Math.max(...hs.map((h) => Math.max(h.p_ai, h.p_market ?? 0)), 0.01);
   const hasNum = hs.some((h) => h.number), hasOdds = hs.some((h) => h.odds);
-  const hasAb = hs.some((h) => h.p_ability != null), hasSim = !r.pixel && hs.some((h) => h.sim);  // with the pixel race, the simulation has its own table (simView)
+  const hasAb = hs.some((h) => h.p_ability != null), hasSim = hs.some((h) => h.sim);
   const simSame = hasSim && hs.every((h) => !h.sim || Math.abs(h.sim.win - h.p_ai) < 0.002);  // the sim is the AI itself: show only the going columns
   const ev = (h) => (h.odds ? h.p_ai * h.odds : null);
   const rows = hs.map((h, i) => {
@@ -647,7 +632,7 @@ function consensusView(r, hs) {
     <div class="tw"><table class="mini cons"><thead><tr><th>馬</th>${cols.map(([l]) => `<th class="c">${l}</th>`).join("")}<th class="c">平均</th></tr></thead><tbody>
     ${order.map((i) => `<tr><td class="nw">${hs[i].number ? waku(hs[i].frame, hs[i].number) + " " : ""}${esc(short(hs[i].name))}</td>${rank.map((rk) => cell(rk[i])).join("")}<td class="c"><b>${avg[i].toFixed(1)}</b></td></tr>`).join("")}
     </tbody></table></div>
-    <p class="small sub" style="margin:2px 0 0">それぞれの物差しで何番目に高いかです（1〜3位に色）。物差しが違っても上位に来る馬ほど、どの見方でも評価が固い馬です。「シミュ」は展開シミュ、「傾向」は過去の傾向タブの合計、「データ」は出馬表のチェック項目の＋と－の差です。</p></section>`;
+    <p class="small sub" style="margin:2px 0 0">それぞれの物差しで何番目に高いかです（1〜3位に色）。物差しが違っても上位に来る馬ほど、どの見方でも評価が固い馬です。${hs.some((h) => h.sim) ? "「シミュ」は展開シミュ、" : ""}「傾向」は過去の傾向タブの合計、「データ」は出馬表のチェック項目の＋と－の差です。</p></section>`;
 }
 
 // Before the odds are out: the odds at which each bet breaks even on the AI's numbers
@@ -1108,7 +1093,7 @@ function aboutView() {
     <div class="prose">
       <p>オッズ前の予想は、単勝オッズの正確さには届きません。オッズ補正後も、オッズとの差はごくわずかです。「人気より当てる」ためではなく、AIが人気より高く見ている馬（${term("期待値")}が1を超える馬）を探し、レース展開を見る道具として使ってください。</p>
       <p>確認用の期間は、版1〜3の確認で3回見ています。まったくの初見の成績ではないので、少し甘めの可能性があります。版4は、この期間ではまだ確かめていません。</p>
-      <p>レースのシミュレーションは、AI勝率とは別のもので、2つあります。「ドット絵レース」は、過去の着差・斤量・相手とレースの格から出した能力で走らせます。「展開シミュ」は過去の走りから出した能力と脚質・枠・ペースだけで走らせます。どちらもAI勝率やオッズには合わせていません。だから、AIと違う結果になることがあります。海外から来た馬は日本での出走記録が少ないので、評価の材料が足りません。調教とパドックは入っていません。</p>
+      <p>「ドット絵レース」は、過去の着差・斤量・相手とレースの格から出した能力で走らせる、見て楽しむためのシミュレーションです。AI勝率とは別のもので、予想の数字には使っていません。海外から来た馬は日本での出走記録が少ないので、評価の材料が足りません。調教とパドックは入っていません。</p>
     </div>`;
 }
 
