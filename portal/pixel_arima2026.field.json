@@ -18,7 +18,7 @@
  },
  "pace_races": 18,
  "model": {
-  "source": "AIモデルの勝率（ai_win.csv、2026-12-23 20:05 JST版）"
+  "source": "AIモデルの勝率（ai_win.csv、2026-12-24 11:26 JST版）"
  },
  "past": [
   {
@@ -138,7 +138,7 @@
    "jockey": "スミヨン",
    "gate": null,
    "frame": null,
-   "p_model": 0.0168,
+   "p_model": 0.0363,
    "horse_id": "2020190005",
    "style": 0.522,
    "move": 0.44,
@@ -148,7 +148,7 @@
    "form_sd": 1.0,
    "n_long": 2,
    "n_soft": 0,
-   "p_top3_model": 0.0796,
+   "p_top3_model": 0.1449,
    "recent": [
     {
      "date": "2026-11-29",
@@ -177,7 +177,7 @@
    "jockey": "戸崎圭",
    "gate": null,
    "frame": null,
-   "p_model": 0.1899,
+   "p_model": 0.2125,
    "horse_id": "2021105143",
    "style": 0.54,
    "move": -0.086,
@@ -187,7 +187,7 @@
    "form_sd": 0.6,
    "n_long": 6,
    "n_soft": 1,
-   "p_top3_model": 0.4637,
+   "p_top3_model": 0.5017,
    "recent": [
     {
      "date": "2026-11-29",
@@ -246,7 +246,7 @@
    "jockey": "松山",
    "gate": null,
    "frame": null,
-   "p_model": 0.1434,
+   "p_model": 0.0819,
    "horse_id": "2023107089",
    "style": 0.41,
    "move": 0.41,
@@ -256,7 +256,7 @@
    "form_sd": 0.955,
    "n_long": 3,
    "n_soft": 1,
-   "p_top3_model": 0.3866,
+   "p_top3_model": 0.2647,
    "recent": [
     {
      "date": "2026-10-25",
@@ -315,7 +315,7 @@
    "jockey": "Ｃデムーロ",
    "gate": null,
    "frame": null,
-   "p_model": 0.1617,
+   "p_model": 0.1952,
    "horse_id": "2022105102",
    "style": 0.303,
    "move": 0.252,
@@ -325,7 +325,7 @@
    "form_sd": 0.6,
    "n_long": 5,
    "n_soft": 1,
-   "p_top3_model": 0.4192,
+   "p_top3_model": 0.476,
    "recent": [
     {
      "date": "2026-11-29",
@@ -384,7 +384,7 @@
    "jockey": "武豊",
    "gate": null,
    "frame": null,
-   "p_model": 0.0453,
+   "p_model": 0.0584,
    "horse_id": "2021103272",
    "style": 0.127,
    "move": -0.05,
@@ -394,7 +394,7 @@
    "form_sd": 1.213,
    "n_long": 6,
    "n_soft": 2,
-   "p_top3_model": 0.1689,
+   "p_top3_model": 0.2072,
    "recent": [
     {
      "date": "2026-11-29",
@@ -453,7 +453,7 @@
    "jockey": "岩田望",
    "gate": null,
    "frame": null,
-   "p_model": 0.0887,
+   "p_model": 0.0814,
    "horse_id": "2021105898",
    "style": 0.519,
    "move": 0.26,
@@ -463,7 +463,7 @@
    "form_sd": 0.736,
    "n_long": 7,
    "n_soft": 3,
-   "p_top3_model": 0.2764,
+   "p_top3_model": 0.2638,
    "recent": [
     {
      "date": "2026-11-01",
@@ -522,7 +522,7 @@
    "jockey": "今村",
    "gate": null,
    "frame": null,
-   "p_model": 0.0364,
+   "p_model": 0.0241,
    "horse_id": "2023102979",
    "style": 0.701,
    "move": 0.131,
@@ -532,7 +532,7 @@
    "form_sd": 1.059,
    "n_long": 2,
    "n_soft": 1,
-   "p_top3_model": 0.1442,
+   "p_top3_model": 0.1066,
    "recent": [
     {
      "date": "2026-11-15",
@@ -591,7 +591,7 @@
    "jockey": "ルメール",
    "gate": null,
    "frame": null,
-   "p_model": 0.1724,
+   "p_model": 0.181,
    "horse_id": "2022105519",
    "style": 0.523,
    "move": 0.111,
@@ -601,7 +601,7 @@
    "form_sd": 0.853,
    "n_long": 3,
    "n_soft": 0,
-   "p_top3_model": 0.4353,
+   "p_top3_model": 0.4551,
    "recent": [
     {
      "date": "2026-11-29",
@@ -660,7 +660,7 @@
    "jockey": "岩田康",
    "gate": null,
    "frame": null,
-   "p_model": 0.0132,
+   "p_model": 0.011,
    "horse_id": "2021105369",
    "style": 0.481,
    "move": 0.77,
@@ -670,7 +670,7 @@
    "form_sd": 0.856,
    "n_long": 7,
    "n_soft": 2,
-   "p_top3_model": 0.0675,
+   "p_top3_model": 0.0591,
    "recent": [
     {
      "date": "2026-08-16",
@@ -729,7 +729,7 @@
    "jockey": "菅原明",
    "gate": null,
    "frame": null,
-   "p_model": 0.0059,
+   "p_model": 0.0066,
    "horse_id": "2021100651",
    "style": 0.3,
    "move": -0.348,
@@ -739,7 +739,7 @@
    "form_sd": 1.122,
    "n_long": 7,
    "n_soft": 2,
-   "p_top3_model": 0.0372,
+   "p_top3_model": 0.0403,
    "recent": [
     {
      "date": "2026-11-08",
@@ -798,7 +798,7 @@
    "jockey": "田口",
    "gate": null,
    "frame": null,
-   "p_model": 0.0134,
+   "p_model": 0.0124,
    "horse_id": "2022105073",
    "style": 0.213,
    "move": -0.223,
@@ -808,7 +808,7 @@
    "form_sd": 1.211,
    "n_long": 3,
    "n_soft": 2,
-   "p_top3_model": 0.0682,
+   "p_top3_model": 0.0654,
    "recent": [
     {
      "date": "2026-10-04",
@@ -867,7 +867,7 @@
    "jockey": "プーシャン",
    "gate": null,
    "frame": null,
-   "p_model": 0.0282,
+   "p_model": 0.0249,
    "horse_id": "2021105521",
    "style": 0.622,
    "move": 0.271,
@@ -877,7 +877,7 @@
    "form_sd": 0.782,
    "n_long": 8,
    "n_soft": 1,
-   "p_top3_model": 0.1193,
+   "p_top3_model": 0.1102,
    "recent": [
     {
      "date": "2026-11-29",
@@ -936,7 +936,7 @@
    "jockey": "丹内",
    "gate": null,
    "frame": null,
-   "p_model": 0.008,
+   "p_model": 0.0068,
    "horse_id": "2021106787",
    "style": 0.209,
    "move": -0.115,
@@ -946,7 +946,7 @@
    "form_sd": 0.995,
    "n_long": 6,
    "n_soft": 2,
-   "p_top3_model": 0.0455,
+   "p_top3_model": 0.0418,
    "recent": [
     {
      "date": "2026-11-29",
@@ -1005,7 +1005,7 @@
    "jockey": "横山典",
    "gate": null,
    "frame": null,
-   "p_model": 0.0022,
+   "p_model": 0.0023,
    "horse_id": "2020103060",
    "style": 0.748,
    "move": 0.598,
@@ -1015,7 +1015,7 @@
    "form_sd": 0.837,
    "n_long": 7,
    "n_soft": 2,
-   "p_top3_model": 0.0176,
+   "p_top3_model": 0.0182,
    "recent": [
     {
      "date": "2026-11-29",
@@ -1074,7 +1074,7 @@
    "jockey": "川田",
    "gate": null,
    "frame": null,
-   "p_model": 0.0671,
+   "p_model": 0.0601,
    "horse_id": "2023107247",
    "style": 0.796,
    "move": 0.794,
@@ -1084,7 +1084,7 @@
    "form_sd": 1.063,
    "n_long": 3,
    "n_soft": 1,
-   "p_top3_model": 0.2257,
+   "p_top3_model": 0.211,
    "recent": [
     {
      "date": "2026-10-25",
@@ -1143,7 +1143,7 @@
    "jockey": "マーカンド",
    "gate": null,
    "frame": null,
-   "p_model": 0.0076,
+   "p_model": 0.0051,
    "horse_id": "2021105829",
    "style": 0.61,
    "move": 0.405,
@@ -1153,7 +1153,7 @@
    "form_sd": 1.035,
    "n_long": 8,
    "n_soft": 3,
-   "p_top3_model": 0.0453,
+   "p_top3_model": 0.0341,
    "recent": [
     {
      "date": "2026-06-14",

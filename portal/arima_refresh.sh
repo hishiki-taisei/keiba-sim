@@ -26,4 +26,4 @@ node "$PR/tools/calibrate.mjs" portal/pixel_arima2026.field.json portal/pixel_ar
 python3 "$PR/tools/trim.py" portal/pixel_arima2026.json portal/www/pixel-race/data/arima2026.json
 python3 portal/arima_trends.py
 python3 portal/build.py --featured theater/data/arima2026.json --sim portal/arima_sim.csv --wet /nonexistent --today /nonexistent \
-  --days 0 --ai-note "$(cat portal/arima_ai_note.txt)"
+  --days 0 ${FULL:---featured-only} --ai-note "$(cat portal/arima_ai_note.txt)"

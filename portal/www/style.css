@@ -369,3 +369,4 @@ tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font
   .aitab th, .aitab td { padding-left: 4px; padding-right: 4px; }
   .aitab .hn { max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+.about-t td { white-space: normal; }
