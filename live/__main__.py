@@ -120,6 +120,11 @@ def update():
     today = now_jst().date()
     start = (today.replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
     db = ["--db", str(LOCAL_DB)]
+    # The calendar page is often refused; days we bet on are race days whatever it says.
+    days = sorted({d.replace("-", "") for d in read_bets()["date"].astype(str) if d < today.isoformat()})
+    with sqlite3.connect(LOCAL_DB) as con:
+        con.executemany("INSERT OR IGNORE INTO race_days(date) VALUES (?)", [(d,) for d in days])
+    scraper_cli.main(db + ["retry"])  # races refused on an earlier night
     scraper_cli.main(db + ["days", "--from", start, "--to", today.strftime("%Y-%m"), "--include-today"])
     scraper_cli.main(db + ["races"])
     scraper_cli.main(db + ["peds", "--limit", "400"])

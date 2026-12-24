@@ -36,9 +36,13 @@ def cmd_days(args, con, f: Fetcher):
     today = dt.date.today()
     today = (today + dt.timedelta(days=1) if args.include_today else today).strftime("%Y%m%d")
     for y, m in months(args.start, args.end):
-        html = f.get(f"https://race.netkeiba.com/top/calendar.html?year={y}&month={m}",
-                     f"calendar/{y}{m:02d}", encoding="euc-jp",
-                     refresh=(y, m) == (dt.date.today().year, dt.date.today().month))
+        try:
+            html = f.get(f"https://race.netkeiba.com/top/calendar.html?year={y}&month={m}",
+                         f"calendar/{y}{m:02d}", encoding="euc-jp",
+                         refresh=(y, m) == (dt.date.today().year, dt.date.today().month))
+        except RuntimeError as e:
+            print(e, flush=True)  # days already known can still be listed below
+            continue
         dates = [d for d in parse.calendar_dates(html or "") if d < today]
         con.executemany("INSERT OR IGNORE INTO race_days(date) VALUES (?)", [(d,) for d in dates])
         con.commit()
@@ -46,7 +50,11 @@ def cmd_days(args, con, f: Fetcher):
     # Race ids per day.
     todo = [r[0] for r in con.execute("SELECT date FROM race_days WHERE listed=0 ORDER BY date DESC")]
     for i, d in enumerate(todo):
-        html = f.get(f"https://db.netkeiba.com/race/list/{d}/", f"list/{d}", refresh=True)
+        try:
+            html = f.get(f"https://db.netkeiba.com/race/list/{d}/", f"list/{d}", refresh=True)
+        except RuntimeError as e:
+            print(e, flush=True)  # still listed=0, so the next run asks again
+            break
         ids = parse.race_ids(html or "")
         con.executemany("INSERT OR IGNORE INTO race_queue(race_id, date) VALUES (?, ?)", [(r, d) for r in ids])
         if ids:  # an empty list means the results are not up yet: look again next run
