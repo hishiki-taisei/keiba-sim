@@ -3,10 +3,9 @@
 //   <script type="module" src="pixel-race.js"></script>
 //   <pixel-race src="data/arima2026.json"></pixel-race>
 //
-// The field JSON is the race theater's format (theater/tools/build_field.py
-// + calibrate.mjs): each horse's features and calibrated ability. Or set
-// element.field = {...}. The race itself comes from engine.js, so what is
-// shown is exactly what the 1000-race tally counts.
+// The field JSON comes from tools/make_race.mjs: each horse's features and
+// ability, both from its own past races. Or set
+// element.field = {...}. The race itself comes from engine.js.
 
 import { runRace, courseOf, DT } from "./engine.js";
 import { lookFor, FRAME_COLORS, DIGITS } from "./sprites.js";
@@ -61,14 +60,8 @@ td.r,th.r{text-align:right}
 tr.sel{background:rgba(255,204,77,.14)}
 tr[data-i]{cursor:pointer}
 .nm{max-width:9.5em;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
-.bar{height:6px;background:#3a3548;border-radius:3px;overflow:hidden;min-width:50px}
-.bar i{display:block;height:100%;background:var(--accent)}
-.combo{white-space:normal;line-height:1.5}
 @media (max-width:420px){.wide{display:none}}
 .res{display:none}.res.on{display:block}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (max-width:520px){.grid2{grid-template-columns:1fr}}
-.prog{height:4px;background:#2e2a3c}.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 `;
 
 const fmtTime = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
@@ -122,9 +115,6 @@ class PixelRace extends HTMLElement {
       </div>
       <div class="sec res"><h3>このレースの結果</h3><table class="restab"></table></div>
       <div class="sec"><h3>出走馬　<span class="note">行か画面の馬をタップするとカメラがその馬を追います</span></h3><table class="card"></table><p class="note abil"></p></div>
-      <div class="sec" style="display:none"><h3>まとめて走らせる</h3>
-        <div class="ctrl" style="padding:0 0 8px;background:none"><button class="tal">1000回走らせる</button><span class="note tnote" style="align-self:center"></span></div>
-        <div class="prog"><i></i></div><div class="tout"></div></div>
     </div>`;
     const $ = (s) => this.root.querySelector(s);
     this.$ = $;
@@ -140,7 +130,6 @@ class PixelRace extends HTMLElement {
     $(".pace").onchange = (e) => { this.paceSel = e.target.value; this.newRace(false); };
     $(".going").onchange = (e) => { this.goingSel = e.target.value; this.newRace(false); };
     $(".snd").onclick = () => { this.sound = !this.sound; $(".snd").setAttribute("aria-pressed", this.sound); $(".snd").textContent = this.sound ? "🔊" : "🔈"; if (this.sound) this.audio(); };
-    $(".tal").onclick = () => this.runTally();
     this.root.querySelectorAll(".cams button").forEach(b => { b.onclick = () => this.setCamera(b.dataset.cam); });
     this.canvas = $("canvas");
     this.ctx = this.canvas.getContext("2d");
@@ -282,7 +271,7 @@ class PixelRace extends HTMLElement {
   planCuts() {
     const tr = this.race.trace, D = this.course.distance, c = this.course, cuts = [];
     const cut = (t, cam) => { const l = cuts[cuts.length - 1]; if (!l || l[1] !== cam) cuts.push([t, cam]); };
-    cut(-99, "gate"); cut(2.1, "side");
+    cut(-99, "gate"); cut(1.3, "side");
     const zone = (s) => c.inHomeStraight(s) ? "home" : c.inBend(s) ? "bend" : "back";
     const cycle = { home: ["side", "stand"], back: ["stand", "side", "front"], bend: ["drone", "side", "rear"], last: ["front", "side"] };
     let z = null, since = 8, n = 0, late = false;
@@ -295,12 +284,13 @@ class PixelRace extends HTMLElement {
       if (q === "last") { if (!late && t - since > 4.5) { late = true; cut(t, "side"); } continue; }
       if (t - since > 9) { since = t; n = (n + 1) % cycle[q].length; cut(t, cycle[q][n]); }
     }
-    cut(this.race.time[this.race.order[0]] + 1.5, "winner");
+    cut(this.race.time[this.race.order[0]] + 2.4, "winner");
     // no shot shorter than 3 s
     return cuts.filter((c, i) => i < 1 || i === cuts.length - 1 || cuts[i + 1][0] - c[0] >= 3).filter((c, i, a) => !i || a[i - 1][1] !== c[1]);
   }
   shotAt(t) {
-    if (this.camSel !== "auto") return this.camSel;
+    // the side camera has nobody left to show once they are all home
+    if (this.camSel !== "auto") return this.camSel === "side" && t > this.race.time[this.race.order[0]] + 3.5 ? "winner" : this.camSel;
     let k = 0;
     while (k + 1 < this.cuts.length && this.cuts[k + 1][0] <= t) k++;
     return this.cuts[k][1];
@@ -332,8 +322,8 @@ class PixelRace extends HTMLElement {
       }
       default: {
         // side: from outside the pack, looking in across the course
-        const s = Math.min(F.s, D), y = Math.max(17, F.wide + 9.5);
-        return { pos: P(s, y, 5.4), look: P(s, F.y + 0.5, 1.25), f: 235 * k * (y - F.y) / 15, cy: H * 0.53 };
+        const s = F.s, y = Math.max(17, F.wide + 9.5), far = 1 - 0.24 * (F.zoom || 0);
+        return { pos: P(s, y, 5.4), look: P(s, F.y + 0.5, 1.25), f: 235 * k * far * (y - F.y) / 15, cy: H * 0.53 };
       }
     }
   }
@@ -350,10 +340,11 @@ class PixelRace extends HTMLElement {
     if (fo >= 0) return { s: st.s[fo] + (shot === "side" ? 1.5 : 0), lead: st.s[fo] + (shot === "front" ? 1 : 6), back: st.s[fo] - 6, y: st.y[fo], wide: Math.max(wide, st.y[fo]) };
     const mid = st.s[order[Math.min(n - 1, 5)]], back = st.s[order[Math.min(n - 1, 11)]];
     if (shot === "side") {
-      if (D - lead < 450 && !(D - lead > 60 && lead < 5)) {
-        // over the last 60 m the camera draws level with the line and stays there
-        const s = Math.max((lead + st.s[order[1]] + st.s[order[2]]) / 3, lead - 6), w = Math.min(1, Math.max(0, (60 - D + lead) / 52));
-        return { s: s + (D - s) * w, lead, back, y, wide };
+      if (D - lead < 450 && lead > 5) {
+        // the run-in: stay with the leader all the way, let the line come into the picture, then
+        // slow to a stop just past it while the rest come home
+        const w = Math.min(1, Math.max(0, (90 - D + lead) / 80)), x = lead - 5.5 + 4.5 * w;
+        return { s: x < D ? x : D + 3 * (1 - Math.exp((D - x) / 5)), lead, back, y, wide, zoom: Math.min(1, (450 - D + lead) / 150) };
       }
       return { s: Math.max(lead - 8, (lead + mid) / 2), lead, back, y, wide };
     }
@@ -405,6 +396,7 @@ class PixelRace extends HTMLElement {
       const a = 1 - Math.exp(-dt * 2.2), F = this.foc, v = dt * 17 * (t > 1 ? 1 : 0);
       const tied = shot === "ride" || shot === "winner";
       for (const q of ["s", "lead", "back"]) { F[q] += Math.min(v, Math.max(0, T[q] - F[q])); F[q] += (T[q] - F[q]) * (tied ? 1 : a); }
+      F.zoom = (F.zoom || 0) + ((T.zoom || 0) - (F.zoom || 0)) * a;
       for (const q of ["y", "wide"]) F[q] += (T[q] - F[q]) * (tied ? Math.min(1, dt * 6) : a);
     }
     if (this._air !== shot) { this._air = shot; this.root.querySelectorAll(".cams button").forEach(b => b.classList.toggle("air", b.dataset.cam === shot)); }
@@ -687,57 +679,13 @@ class PixelRace extends HTMLElement {
         <td><span class="nm">${esc(h.name)}</span><br><span class="note">${esc(h.jockey || "")}</span></td>
         <td>${style(h.style)}</td><td class="r">${pw != null ? `${pw >= 0 ? "+" : "−"}${Math.abs(pw).toFixed(2)}` : ""}</td></tr>`;
     }).join("");
-    this.$(".abil").textContent = f.horses.some((h) => h.power != null) ? `能力は、出走馬の平均より何秒速いか。各馬の過去の着差・斤量・相手とレースの格から出しています。AIの予想やオッズは使っていません。` : "";
+    this.$(".abil").textContent = f.horses.some(h => h.power != null) ? "能力は、出走馬の平均より何秒速いか。各馬の過去の着差・斤量・相手とレースの格に、騎手の成績と馬の年齢を加えて出しています。AIの予想やオッズは使っていません。" : "";
     el.innerHTML = `<tr><th>${this.fixedGates ? "番" : "番<br><span class=note>抽選</span>"}</th><th>馬・騎手</th><th>脚質</th><th class="r">能力</th></tr>${rows}`;
     el.querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => {
       const i = +tr.dataset.i; this.follow = this.follow === i ? -1 : i; this.renderCard();
       this.say(this.follow >= 0 ? `カメラは${f.horses[i].name}を追います` : "カメラは先頭集団を追います");
       this.$(".stage").scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
-  }
-
-  async runTally() {
-    const f = this._field, H = f.horses.length, n = 1000, btn = this.$(".tal");
-    btn.disabled = true;
-    const course = this.course;
-    const win = new Float64Array(H), top2 = new Float64Array(H), top3 = new Float64Array(H), rk = new Float64Array(H), c4 = new Float64Array(H);
-    let frontWins = 0;
-    const opts = { pace: this.paceSel, going: this.goingSel || f.going, course };
-    const bar = this.$(".prog i");
-    for (let k = 0; k < n; k += 25) {
-      for (let j = k; j < Math.min(n, k + 25); j++) {
-        const r = runRace(f, { ...opts, seed: 777 + j * 7919 });
-        const [a, b, c] = r.order;
-        win[a]++; top2[a]++; top2[b]++; top3[a]++; top3[b]++; top3[c]++;
-        r.order.forEach((h, p) => { rk[h] += p + 1; });
-        const last = r.corners[r.corners.length - 1];
-        for (let h = 0; h < H; h++) c4[h] += last[h];
-        if (last[a] <= 3) frontWins++;
-      }
-      bar.style.width = `${100 * Math.min(n, k + 25) / n}%`;
-      await new Promise(r => setTimeout(r, 0));
-    }
-    btn.disabled = false;
-    const nmi = (i) => { const h = f.horses[i], fc = FRAME_COLORS[h._frame] || FRAME_COLORS[1];
-      return this.fixedGates ? `<span class="num" style="background:${fc[0]};color:${fc[1]}">${h._num}</span>` : esc(h.name); };
-    const idx = Array.from({ length: H }, (_, i) => i).sort((a, b) => win[b] - win[a]);
-    const maxW = Math.max(...win) / n;
-    const rows = idx.map(i => `<tr><td>${this.fixedGates ? nmi(i) + " " : ""}<span class="nm">${esc(f.horses[i].name)}</span></td>
-      <td class="r">${(100 * win[i] / n).toFixed(1)}%</td><td class="wide"><div class="bar"><i style="width:${100 * win[i] / n / maxW}%"></i></div></td>
-      <td class="r">${(100 * top3[i] / n).toFixed(0)}%</td><td class="r">${(rk[i] / n).toFixed(1)}</td><td class="r wide">${(c4[i] / n).toFixed(1)}</td></tr>`).join("");
-    // exacta and trifecta chances from a smooth model fitted to the runs:
-    // the win chances, then separate strengths for the 2nd and 3rd picks set
-    // so each horse's top-2 and top-3 rates match the runs (counting single
-    // combinations of 1000 races is too noisy; checked on 241 past races)
-    const { exacta, trifecta } = orderModel(win, top2, top3, n);
-    const topList = (list, k, sep) => list.slice(0, k).map(([key, pr]) =>
-      `<tr><td class="combo">${key.map(nmi).join(sep)}</td><td class="r">${(100 * pr).toFixed(1)}%</td><td class="r">${(1 / pr).toFixed(0)}倍</td></tr>`).join("");
-    this.$(".tout").innerHTML = `<table><tr><th>馬</th><th class="r">勝率</th><th class="wide"></th><th class="r">3着内</th><th class="r">平均着順</th><th class="r wide">4角</th></tr>${rows}</table>
-      <div class="grid2" style="margin-top:10px">
-      <div><h3>馬単 上位</h3><table><tr><th>1着→2着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(exacta, 8, " → ")}</table></div>
-      <div><h3>3連単 上位</h3><table><tr><th>1→2→3着</th><th class="r">確率</th><th class="r">目安</th></tr>${topList(trifecta, 8, " → ")}</table></div></div>
-      <p class="note">勝ち馬が4コーナーで3番手以内にいた割合：${(100 * frontWins / n).toFixed(0)}%。「目安」はこの確率なら損をしないオッズ（1÷確率）。勝率は走らせた結果そのもので、AIの予想やオッズには合わせていません。</p>`;
-    this.$(".tnote").textContent = `${n}回・ペース${{ auto: "おまかせ", slow: "スロー", mid: "平均", fast: "ハイ" }[this.paceSel]}・${opts.going}`;
   }
 
   // --- sound: small original chiptune cues, off until the user turns it on
@@ -802,43 +750,6 @@ function pixText(str, size, color, outline = "#000") {
   x.putImageData(img, 0, 0);
   TEXT_CACHE.set(key, c);
   return c;
-}
-
-// Plackett-Luce with stage strengths: P(a, b, c) = w_a * q2_b / (1 - q2_a) * q3_c / (1 - q3_a - q3_b),
-// with q2, q3 fitted so the top-2 and top-3 rates match the simulated ones.
-export function orderModel(win, top2, top3, n) {
-  const H = win.length;
-  const sm = (a, k) => { const x = Array.from(a, v => (v + k / H) / (n + 1)); const s = x.reduce((u, v) => u + v, 0); return x.map(v => v / s * k); };
-  const w = sm(win, 1), t2 = sm(top2, 2), t3 = sm(top3, 3);
-  let q2 = w.slice(), q3 = w.slice();
-  const norm = (q) => { const s = q.reduce((a, b) => a + b, 0); return q.map(v => v / s); };
-  for (let it = 0; it < 120; it++) {
-    const S = w.reduce((a, wa, k) => a + wa / (1 - q2[k]), 0);
-    const pt2 = w.map((wa, i) => wa + q2[i] * (S - wa / (1 - q2[i])));
-    q2 = norm(q2.map((q, i) => q * Math.sqrt(Math.min(2, Math.max(0.5, t2[i] / pt2[i])))));
-  }
-  const tri3 = () => {
-    const t = w.slice();
-    for (let a = 0; a < H; a++) for (let b = 0; b < H; b++) {
-      if (b === a) continue;
-      const pab = w[a] * q2[b] / (1 - q2[a]);
-      t[b] += pab;
-      const den = 1 - q3[a] - q3[b];
-      for (let c = 0; c < H; c++) if (c !== a && c !== b) t[c] += pab * q3[c] / den;
-    }
-    return t;
-  };
-  for (let it = 0; it < 40; it++) { const pt3 = tri3(); q3 = norm(q3.map((q, i) => q * Math.sqrt(Math.min(2, Math.max(0.5, t3[i] / pt3[i]))))); }
-  const exacta = [], trifecta = [];
-  for (let a = 0; a < H; a++) for (let b = 0; b < H; b++) {
-    if (a === b) continue;
-    const pab = w[a] * q2[b] / (1 - q2[a]);
-    exacta.push([[a, b], pab]);
-    const den = 1 - q3[a] - q3[b];
-    for (let c = 0; c < H; c++) if (c !== a && c !== b) trifecta.push([[a, b, c], pab * q3[c] / den]);
-  }
-  exacta.sort((x, y) => y[1] - x[1]); trifecta.sort((x, y) => y[1] - x[1]);
-  return { exacta, trifecta, q2, q3 };
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }

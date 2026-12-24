@@ -20,7 +20,6 @@ python3 theater/tools/build_field.py --predictions portal/arima_field_preds.csv 
 # The pixel race and its data are made by its own thread; nothing here ties it to the AI's win rates.
 rm -f portal/www/pixel-race/*.js; cp $SH/pixel-race/web/*.js portal/www/pixel-race/
 cp $SH/pixel-race/web/data/arima2026.json portal/www/pixel-race/data/arima2026.json
-python3 portal/hide_sim_rates.py
 python3 portal/arima_trends.py
 python3 portal/build.py --featured theater/data/arima2026.field.json --sim /nonexistent --wet /nonexistent --today /nonexistent \
   --days 0 ${FULL:---featured-only} --ai-note "$(cat portal/arima_ai_note.txt)" --pixel-note "${PIXEL_NOTE-}"

@@ -17,9 +17,12 @@
 // Mechanics: a pace profile taken from past lap times on the same course
 // and distance, horses holding their preferred position, an energy budget
 // drained by speed and hills, saving energy tucked in behind others, losing
-// ground wide on the bends, getting held up behind slower horses and
-// switching out, and a final spurt whose start depends on style, move and
-// stamina.
+// ground wide on the bends, getting held up behind slower horses, and a
+// final spurt whose start depends on style, move and stamina.
+//
+// Sideways, a rider picks a path every few seconds (choosePath) and the horse
+// eases onto it and stays there: in toward the rail when there is room, out
+// to get round a slower horse, otherwise straight on.
 
 import { courseFor } from "./course.js";
 
@@ -30,13 +33,20 @@ export const DT = 0.25;
 // (tools/tune.py, tools/effects.py).
 export const P = {
   FORM_TURF: 0.215, FORM_DIRT: 0.36, PACE_SD: 0.012, LEAD_PACE: 0.0, LEAD_AT: 0.15,
-  DRAFT: 0.85, EARLY_IN: 2.0, SLOW_P: 0.04, SLOW_MAX: 0.9, FAN: 1.0, CONSIST: 0.0, GATE_W: 0.9, TUCK: 0.8, DRIFT_IN: 1.0, EARLY_T: 40, WEAR: 0.45, KICK_GAIN: 0.22, STAM_E: 0.002, E_SD: 0.012, WANT_SD: 0.08,
+  DRAFT: 0.85, SLOW_P: 0.04, SLOW_MAX: 0.9, CONSIST: 0.0, GATE_W: 0.9, TUCK: 1.8, WEAR: 0.35, WEAR_W: 5, KICK_GAIN: 0.22, STAM_E: 0.002, E_SD: 0.012, WANT_SD: 0.08,
+  IN_EARLY: 0.3, IN_BEND: 0.2, IN_BACK: 0.06,   // how much a metre nearer the rail is worth (m/s): settling, on or near a bend, elsewhere
+  TURN_OUT: 0.08,  // what a metre of sideways travel costs when choosing a path (m/s)
+  STAY: 0.25, STAY_RUN: 0.1,   // how much better a new path must be to leave the present one (m/s); in the final run
+  LAT_V: 1.1, LAT_A: 0.4,   // fastest sideways speed (m/s) and how quickly it builds (m/s2)
+  WIDE: 0.6,       // share of the extra ground out wide on a bend that costs time (the outside runs on better turf and keeps its momentum)
+  EASE_AT: 8, EASE: 0.06, EASE_MAX: 2.0,          // beaten horses are eased: metres behind the fifth, how much, at most
   BUDGET: 1.05,   // energy budget over the cost of running the par profile
-  SPREAD: 2.5, SPURT_STYLE: 51, SPURT_MOVE: 20, SPURT_STAM: 3, MOVE_RUN: 25.5, MOVE_GAP: 0,
+  SPREAD: 2.15, SPURT_STYLE: 51, SPURT_MOVE: 20, SPURT_STAM: 3, MOVE_RUN: 25.5, MOVE_GAP: 0,
 };
 
 const LANE = 1.25;           // lateral spacing between two horses side by side (m)
 const BODY = 1.0;            // the least sideways distance between two horses level with each other (m)
+const CLEAR = 3.2;           // nose-to-nose distance needed to cross in front of or behind another horse (m)
 const LENGTH = 2.6;          // nose-to-nose distance that counts as right behind (m)
 const START_LOSS = 1.35;     // seconds the engine's standing start costs
 // how much a horse's speed swings from one race to the next (m/s, times
@@ -180,7 +190,9 @@ export function runRace(field, opts = {}) {
   const s = new Float64Array(H), y = new Float64Array(H), v = new Float64Array(H),
     e = Float64Array.from(e0), tFin = new Float64Array(H).fill(Infinity), t600 = new Float64Array(H).fill(NaN);
   const done = new Uint8Array(H);
-  for (let i = 0; i < H; i++) { y[i] = (gates[i] - 1) * LANE * P.GATE_W; v[i] = 1.5; }
+  // sideways: the path each horse is making for, its sideways speed, and when its rider next looks around
+  const path = new Float64Array(H), vy = new Float64Array(H), look = new Float64Array(H);
+  for (let i = 0; i < H; i++) { y[i] = (gates[i] - 1) * LANE * P.GATE_W; path[i] = y[i]; v[i] = 1.5; look[i] = 2.5 + 2.5 * rand(); }
 
   const tab = tables(course);
   const checks = course.cornerChecks();
@@ -220,6 +232,7 @@ export function runRace(field, opts = {}) {
       if (done[i]) {               // past the post: ease down, out of everyone's way
         v[i] = Math.max(4, v[i] - 1.2 * DT);
         s[i] += v[i] * DT;
+        vy[i] *= 0.7; y[i] = Math.max(0, y[i] + vy[i] * DT);
         continue;
       }
       if (t < delay[i]) { v[i] = 0; continue; }
@@ -255,47 +268,45 @@ export function runRace(field, opts = {}) {
       const ef = e[i] / e0[i];
       if (ef < 0.2) target = Math.min(target, cap[i] * (0.88 + 0.12 * Math.max(ef, 0) / 0.2));
 
-      // traffic: nearest horse just ahead and overlapping
+      // traffic: nearest horse just ahead on the same path
       let block = -1, gapAhead = Infinity, drafting = false;
       for (let k = r - 1; k >= 0; k--) {
         const j = idx[k];
         const ds = s[j] - s[i];
         if (ds > 8) break;
         const dy = Math.abs(y[j] - y[i]);
-        if (dy < LANE * 0.9 && ds < gapAhead) { gapAhead = ds; block = j; }
+        if (dy < BODY * 0.9 && ds < gapAhead) { gapAhead = ds; block = j; }
         if (dy < LANE * 1.5 && ds > 0.5 && ds < 6) drafting = true;
       }
-      const held = block >= 0 && gapAhead < LENGTH && v[block] < target;
-      if (held) target = Math.min(target, v[block] + 0.6 * (gapAhead - LENGTH * 0.95));
+      const free = target;                                   // the speed it would run with nobody in the way
+      if (block >= 0 && gapAhead < 2 * LENGTH && v[block] < target) target = Math.min(target, v[block] + 0.6 * (gapAhead - LENGTH * 1.05));
       // well out of the first five in the straight: the jockey stops asking
       // (those still in the first five keep riding, however far the winner is)
       const fifth = s[idx[Math.min(4, H - 1)]];
-      if (rem < 400 && fifth - s[i] > 8) target -= Math.min(2.0 * longish, 0.08 * (fifth - s[i] - 8));
+      if (rem < 400 && fifth - s[i] > P.EASE_AT) target -= Math.min(P.EASE_MAX * longish, P.EASE * (fifth - s[i] - P.EASE_AT));
 
-      // lateral movement, never through another horse: inward toward the rail
-      // while there is room, outward to get past someone
-      let dy = 0, tuckEase = 0;
+      // sideways: look around every few seconds, make for the chosen path, never through another horse
       const inside = roomIn(i, s, y, idx, r), out = roomOut(i, s, y, idx, r);
-      if (out < 0) dy = Math.min(1.5, -out / DT);                    // jostled: the outer horse gives way
-      else if (t < 2.5) dy = 0;                                      // straight out of the gate
-      else if (held || (spurting && block >= 0 && gapAhead < 3 * LENGTH && v[block] < target)) {
-        if (out > LANE * 0.5) dy = 1.4; else if (inside > LANE) dy = -1.4;
-      } else if (straight && P.FAN > 0 && spurting && block >= 0 && gapAhead < 4 * LENGTH) {
-        // in the straight, angle out for a clear run before getting stopped
-        if (out > LANE * 0.5) dy = P.FAN;
-      } else if (!straight) {
-        const rate = t < P.EARLY_T ? P.EARLY_IN : P.DRIFT_IN;
-        if (inside > 0.02) dy = -Math.min(rate, inside / DT);
-        // stuck wide with someone on the inside: a horse that does not need
-        // the lead eases a little to drop in behind (P.TUCK m/s)
-        if (P.TUCK > 0 && y[i] > LANE * 1.2 && inside < 0.3 && want[i] > 0.2 && rem > 700) tuckEase = P.TUCK * Math.min(1, y[i] / (3 * LANE));
+      let tuckEase = 0;
+      if (t >= look[i]) {
+        const inW = straight ? 0 : t < 25 ? P.IN_EARLY : tab.bend[Math.min(m + 120, tab.bend.length - 1)] || tab.bend[m] ? P.IN_BEND : P.IN_BACK;
+        path[i] = choosePath(i, r, s, y, v, idx, path[i], free, inW, spurting, course.width - 2);
+        look[i] = t + (spurting ? 1.2 : 2.2) + 1.3 * ((i * 7 + 3) % H) / H;
       }
-      y[i] = clamp(y[i] + dy * DT, 0, course.width - 2);
+      // stuck wide with someone on the inside: a horse that does not need the
+      // lead eases a little to drop in behind (P.TUCK m/s)
+      if (P.TUCK > 0 && !straight && t > 4 && y[i] > LANE * 1.2 && inside < 0.4 && want[i] > 0.2 && rem > 700) tuckEase = P.TUCK * Math.min(1, y[i] / (3 * LANE));
+      let vWant = clamp(0.9 * (path[i] - y[i]), -P.LAT_V, P.LAT_V);
+      vWant = out < 0 ? Math.min(0.8, -1.5 * out) : clamp(vWant, -Math.max(0, inside) * 1.2, out * 1.2);   // bumped: the outer horse gives way
+      vy[i] += clamp(vWant - vy[i], -P.LAT_A * DT, P.LAT_A * DT);
+      if (vy[i] < 0 && -vy[i] * DT > inside) vy[i] = -Math.max(0, inside) / DT;
+      if (vy[i] > 0 && out >= 0 && vy[i] * DT > out) vy[i] = out / DT;
+      y[i] = clamp(y[i] + vy[i] * DT, 0, course.width - 2);
       // the ground by the rail is the most used (P.WEAR m/s slower at the rail)
-      if (P.WEAR) target -= P.WEAR * Math.exp(-y[i] / 2);
+      if (P.WEAR) target -= P.WEAR * Math.exp(-y[i] / P.WEAR_W);
 
       const accel = t < 4 ? 6.0 : 0.9;
-      const decel = block >= 0 && gapAhead < LENGTH * 0.8 ? 2.5 : 0.7;   // checked hard when running up on heels
+      const decel = block >= 0 && gapAhead < LENGTH * 1.05 ? 3 : 0.7;   // checked hard when running up on heels
       v[i] += clamp(target - tuckEase - v[i], -decel * DT, accel * DT);
 
       let cost = (v[i] / 16) ** 3 * (1 + 35 * Math.max(grade, 0)) * DT;
@@ -303,7 +314,7 @@ export function runRace(field, opts = {}) {
       e[i] -= cost;
 
       let step = v[i] * DT;
-      if (tab.bend[m]) step *= course.radius / (course.radius + y[i]);
+      if (tab.bend[m]) step *= course.radius / (course.radius + P.WIDE * y[i]);
       const ns = s[i] + step;
       if (s[i] < D - 600 && ns >= D - 600) t600[i] = t + (D - 600 - s[i]) / step * DT;
       if (ns >= D) {
@@ -340,6 +351,38 @@ function tables(course) {
   }
   course._tables = t;
   return t;
+}
+
+// The path (metres from the rail) horse i makes for next. Each path within
+// reach is weighed by what stands in it (how much a slower horse ahead would
+// cost), how far from the rail it is, and the trouble of getting there.
+function choosePath(i, r, s, y, v, idx, now, free, inW, spurting, width) {
+  const H = idx.length, view = spurting ? 26 : 12;
+  // how far it can go either way before crossing a horse alongside
+  let lo = 0, hi = width;
+  for (let d = -1; d < 2; d += 2) for (let k = r + d; k >= 0 && k < H; k += d) {
+    const j = idx[k];
+    if (Math.abs(s[j] - s[i]) >= CLEAR) break;
+    if (y[j] < y[i]) lo = Math.max(lo, y[j] + BODY + 0.15); else hi = Math.min(hi, y[j] - BODY - 0.15);
+  }
+  const cost = (c) => {
+    let block = 0;
+    for (let k = r - 1; k >= 0; k--) {
+      const j = idx[k], ds = s[j] - s[i];
+      if (ds > view) break;
+      if (Math.abs(y[j] - c) < BODY * 0.95) block = Math.max(block, (free - v[j]) * (1 - ds / view));
+    }
+    return block + inW * c + P.WEAR * Math.exp(-c / P.WEAR_W) + P.TURN_OUT * Math.abs(c - y[i]);
+  };
+  now = Math.min(Math.max(now, Math.min(lo, y[i])), Math.max(hi, y[i]));
+  let best = now, bc = cost(now) - (spurting ? P.STAY_RUN : P.STAY);
+  for (let q = -4; q <= 4; q++) {
+    const c = q ? y[i] + q * 0.65 * (Math.abs(q) > 2 ? 1.5 : 1) : lo;
+    if (c < lo - 1e-9 || c > hi || c < 0) continue;
+    const x = cost(c);
+    if (x < bc) { bc = x; best = c; }
+  }
+  return best;
 }
 
 // Free ground inside horse i: how far it can move toward the rail (m) before
