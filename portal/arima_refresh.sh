@@ -19,7 +19,7 @@ python3 theater/tools/build_field.py --predictions portal/arima_field_preds.csv 
   --distance 2500 --title "有馬記念 2026" --past 有馬記念 --out theater/data/arima2026.field.json > /dev/null
 node theater/tools/calibrate.mjs theater/data/arima2026.field.json theater/data/arima2026.json | tail -2
 PR=${PIXEL_TOOLS:-/tmp/pr}
-cp $SH/pixel-race/web/*.js portal/www/pixel-race/
+rm -f portal/www/pixel-race/*.js; cp $SH/pixel-race/web/*.js portal/www/pixel-race/; rm -f portal/www/pixel-race/scene.js
 rm -rf "$PR"; if true; then cp -r $SH/pixel-race "$PR"; sed -i "s|/home/user/hishiki-taisei/keiba-sim/theater/tools|$PWD/theater/tools|" "$PR/tools/build_race.py"; fi
 python3 "$PR/tools/build_race.py" --entries $SH/arima2026/entries.csv --predictions $SH/arima2026/ai_win.csv --out portal/pixel_arima2026.field.json > /dev/null
 node "$PR/tools/calibrate.mjs" portal/pixel_arima2026.field.json portal/pixel_arima2026.json 2000 | tail -1

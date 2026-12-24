@@ -1,4 +1,4 @@
-// <pixel-race>: a side-on, TV-style pixel-art race view.
+// <pixel-race>: a TV-style pixel-art race view with several cameras.
 //
 //   <script type="module" src="pixel-race.js"></script>
 //   <pixel-race src="data/arima2026.json"></pixel-race>
@@ -9,13 +9,17 @@
 // shown is exactly what the 1000-race tally counts.
 
 import { runRace, courseOf, DT } from "./engine.js";
-import { drawFrame, lookFor, FRAME_COLORS, SW, SH, FRAMES, GROUND, DIGITS } from "./sprites.js";
-import { buildScene, PALETTES, canvas } from "./scene.js";
+import { lookFor, FRAME_COLORS, DIGITS } from "./sprites.js";
+import { horseColors } from "./horse3d.js";
+import { View3D } from "./view3d.js";
 
-const PXM = 14;         // pixels per metre along the course (a horse is about 2.5 m)
 const STRIDE = 6.8;     // metres per gallop stride
 const PRE_ROLL = 2.2;   // seconds in the gate before the start
-const EXAG = 4;         // hill height exaggeration (px per metre of rise)
+const STALL = 1.25 * 0.9; // metres between stalls, as in the engine
+const NOSE = 2.0;       // metres from the middle of a horse to its nose: the engine's distance is the nose's
+const BASE_W = 277;     // the picture width the camera lenses are set for
+// the cameras, in button order
+const CAMS = [["auto", "おまかせ"], ["side", "横"], ["front", "正面"], ["rear", "後ろ"], ["stand", "スタンド"], ["drone", "ドローン"], ["ride", "騎手目線"]];
 
 const STYLE = `
 :host{display:block;--ink:#f3efe6;--paper:#15131c;--panel:#201d2a;--line:#3a3548;--accent:#ffcc4d;--muted:#a9a3b8;
@@ -30,7 +34,10 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;width
 .hud{position:absolute;inset:0;pointer-events:none;font-variant-numeric:tabular-nums;line-height:1.2}
 .chip{position:absolute;background:rgba(10,8,16,.78);border:2px solid #000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);
   padding:3px 7px;font-weight:700;font-size:13px;border-radius:3px}
-.chip.rem{left:6px;top:6px}.chip.lead{left:6px;top:38px;font-size:12px;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip.lead:empty{display:none}.chip.gauge{left:6px;top:66px;width:96px;height:12px;padding:2px}.chip.gauge i{display:block;height:100%;background:linear-gradient(90deg,#ff6a4d,#ffcc4d 40%,#7ee07a);border-radius:1px}.chip.gauge::after{content:'余力';white-space:nowrap;position:absolute;left:100px;top:-2px;font-size:10px;color:#fff;text-shadow:0 0 2px #000}.chip[hidden]{display:none}.chip.clock{right:6px;top:6px}
+.chip.rem{left:6px;top:6px}.chip.lead{left:6px;top:38px;font-size:12px;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip.lead:empty{display:none}.chip.gauge{left:6px;top:66px;width:96px;height:12px;padding:2px}.chip.gauge i{display:block;height:100%;background:linear-gradient(90deg,#ff6a4d,#ffcc4d 40%,#7ee07a);border-radius:1px}.chip.gauge::after{content:'余力';white-space:nowrap;position:absolute;left:100px;top:-2px;font-size:10px;color:#fff;text-shadow:0 0 2px #000}.chip[hidden]{display:none}.chip.clock{right:6px;top:6px}.chip.where{right:6px;bottom:30px;font-size:11px;padding:2px 6px}.chip.where b{color:var(--accent)}
+.cams{display:flex;gap:6px;padding:8px 10px 0;background:var(--panel);flex-wrap:wrap}
+.cams button{flex:none;font-size:13px;padding:6px 10px}.cams button.air{box-shadow:inset 0 0 0 2px var(--accent)}.restab{font-size:12px}.restab td,.restab th{padding:5px 2px}.restab td:last-child{font-size:11px;letter-spacing:-.03em}.restab .nm{max-width:8.5em}
+.cams button[aria-pressed=true]{background:var(--accent);color:#1a1300}
 .chip small{font-size:10px;color:var(--muted);font-weight:600;margin-right:3px}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s}
 .call{min-height:44px;padding:8px 12px;font-size:15px;font-weight:700;background:#0c0b11;border-top:2px solid var(--line);
@@ -80,7 +87,7 @@ class PixelRace extends HTMLElement {
   constructor() {
     super();
     this.root = this.attachShadow({ mode: "open" });
-    this.speed = 2; this.follow = -1; this.playing = false; this.paceSel = "auto"; this.goingSel = null;
+    this.speed = 2; this.follow = -1; this.playing = false; this.paceSel = "auto"; this.goingSel = null; this.camSel = "auto";
     this.seed = (Date.now() % 100000) | 0;
   }
   attributeChangedCallback(n, o, v) { if (n === "src" && v) fetch(v).then(r => r.json()).then(f => { this.field = f; }); }
@@ -91,7 +98,6 @@ class PixelRace extends HTMLElement {
   setup() {
     const f = this._field, H = f.horses.length;
     this.course = courseOf(f);
-    this.runDir = this.course.direction === "左" ? 1 : -1;      // screen direction of running
     this.fixedGates = f.horses.every(h => h.gate);
     f.horses.forEach(h => { h._num = h.gate; h._frame = frameOf(h, H); h._look = { ...lookFor(h.name, h.coat), ...(h.silks ? { silks: h.silks } : {}) }; });
     this.root.innerHTML = `<style>${STYLE}</style>
@@ -100,8 +106,9 @@ class PixelRace extends HTMLElement {
       <div class="stage"><canvas></canvas><div class="hud">
         <div class="chip rem"><small>残り</small><span class="remv">—</span></div>
         <div class="chip clock"><span class="clk">0:00.0</span></div>
-        <div class="chip lead"></div><div class="chip gauge" hidden><i></i></div><div class="flash"></div></div></div>
+        <div class="chip lead"></div><div class="chip gauge" hidden><i></i></div><div class="chip where"></div><div class="flash"></div></div></div>
       <div class="call"><span class="mic">実況</span><span class="callv">スタートを待っています</span></div>
+      <div class="cams" role="group" aria-label="カメラ">${CAMS.map(([k, n]) => `<button data-cam="${k}" aria-pressed="${k === this.camSel}">${n}</button>`).join("")}</div>
       <div class="ctrl">
         <button class="main play">▶ スタート</button>
         <button class="again">もう一回</button>
@@ -134,6 +141,7 @@ class PixelRace extends HTMLElement {
     $(".going").onchange = (e) => { this.goingSel = e.target.value; this.newRace(false); };
     $(".snd").onclick = () => { this.sound = !this.sound; $(".snd").setAttribute("aria-pressed", this.sound); $(".snd").textContent = this.sound ? "🔊" : "🔈"; if (this.sound) this.audio(); };
     $(".tal").onclick = () => this.runTally();
+    this.root.querySelectorAll(".cams button").forEach(b => { b.onclick = () => this.setCamera(b.dataset.cam); });
     this.canvas = $("canvas");
     this.ctx = this.canvas.getContext("2d");
     // tap a horse on screen to follow it; tap empty turf to go back to the leaders
@@ -141,11 +149,11 @@ class PixelRace extends HTMLElement {
       const r = this.canvas.getBoundingClientRect();
       const x = (ev.clientX - r.left) * this.W / r.width, y = (ev.clientY - r.top) * this.H / r.height;
       let best = -1, bd = 1e9;
-      for (const [i, sx, sy] of this.onScreen || []) {
-        const d = Math.hypot(sx - x, sy - y);
+      for (const [i, sx, sy, r0] of this.onScreen || []) {
+        const d = Math.hypot(sx - x, sy - y) / Math.max(14, r0);
         if (d < bd) { bd = d; best = i; }
       }
-      this.follow = bd < SW * 0.7 && best !== this.follow ? best : -1;
+      this.follow = bd < 1.2 && best !== this.follow ? best : -1;
       this.renderCard();
       this.say(this.follow >= 0 ? `カメラは${this._field.horses[this.follow].name}を追います` : "カメラは先頭集団を追います");
     });
@@ -164,43 +172,37 @@ class PixelRace extends HTMLElement {
     this.W = W; this.H = H;
     this.canvas.width = W; this.canvas.height = H;
     this.ctx.imageSmoothingEnabled = false;
-    const late = /12-2|12-1/.test(this._field.date || "") || (this._field.title || "").includes("有馬");
-    this.pal = this.rain ? PALETTES.rain : this._field.palette ? PALETTES[this._field.palette] : late ? PALETTES.dusk : PALETTES.day;
-    this.scene = buildScene(W, H, this.pal, { seed: 11 });
-    this.trackTop = this.scene.railY + 4;
-    this.trackBot = H - Math.round(H * 0.11) - 16;
-    this.LANE_PX = (this.trackBot - this.trackTop - 8) / 9;   // about 9 m of track width on screen
+    this.makeView();
     this.draw(this.tNow ?? -PRE_ROLL);
   }
 
-  // sprites for every horse: FRAMES frames, plain and riding hard, facing the running direction
-  makeSprites() {
+  makeView() {
     const f = this._field;
-    this.sprites = f.horses.map((h) => {
-      const fc = FRAME_COLORS[h._frame] || FRAME_COLORS[1];
-      const mk = (whip) => Array.from({ length: FRAMES }, (_, k) => {
-        const px = drawFrame({ ...h._look, cap: fc, number: h._num || "", phase: k / FRAMES, whip, mirror: this.runDir < 0 });
-        const c = canvas(SW, SH), cx = c.getContext("2d");
-        const img = cx.createImageData(SW, SH); img.data.set(px); cx.putImageData(img, 0, 0);
-        return c;
-      });
-      return { run: mk(false), whip: mk(true) };
-    });
+    const late = /12-2|12-1/.test(f.date || "") || (f.title || "").includes("有馬");
+    this.view = new View3D(this.W, this.H, this.course, this.rain ? "rain" : f.palette || (late ? "dusk" : "day"));
+    this.map = null; this._air = null;
+  }
+
+  // the camera button: "auto" lets the programme cut between them
+  setCamera(k) {
+    this.camSel = k; this._shot = null;
+    this.root.querySelectorAll(".cams button").forEach(b => b.setAttribute("aria-pressed", b.dataset.cam === k));
   }
 
   newRace(autoplay) {
     const f = this._field;
     const opts = { seed: this.seed, trace: true, pace: this.paceSel, going: this.goingSel || f.going };
     this.race = runRace(f, opts);
-    const wet = ['重', '不良'].includes(opts.going); if (wet !== this.rain) { this.rain = wet; if (this.W) { this.W = 0; this.resize(); } }
+    const wet = ['重', '不良'].includes(opts.going); if (wet !== this.rain) { this.rain = wet; if (this.W) this.makeView(); }
     if (!this.fixedGates) {
       // no draw yet: each race draws its own post positions
       f.horses.forEach((h, i) => { h._num = this.race.gates[i]; h._frame = frameFromGate(h._num, f.horses.length); });
-      this.sprites = null; this.renderCard();
+      this.renderCard();
     }
-    if (!this.sprites) this.makeSprites();
+    f.horses.forEach(h => { h._colors = horseColors(h._look, h._frame); });
+    this.view?.cache.clear();
     this.tNow = -PRE_ROLL; this.phase = new Float64Array(f.horses.length).map(() => Math.random());
-    this.camS = 0; this.calls = []; this.lastCall = -99; this.events = this.makeEvents(); this.flashDone = false;
+    this.cuts = this.planCuts(); this._shot = null; this.foc = null; this.calls = []; this.lastCall = -99; this.events = this.makeEvents(); this.flashDone = false;
     this.particles = []; this.photo = false; this.freezeUntil = 0;
     this.$(".res").classList.remove("on"); this.$(".replay").hidden = true;
     this.say("各馬ゲートに収まりました");
@@ -236,7 +238,7 @@ class PixelRace extends HTMLElement {
       const lead = Math.max(...tr.s[k]);
       if (D - lead < 420) {
         this.tNow = k * DT; this.events = this.events.filter(e => e.t > this.tNow - 0.5);
-        this.camS = this.targetCam(this.tNow);
+        this._shot = null; this.foc = null;
         this.playing = true; this.$(".play").textContent = "❚❚ 一時停止"; return;
       }
     }
@@ -247,9 +249,9 @@ class PixelRace extends HTMLElement {
   // the last few seconds before the winner hits the line run at normal speed
   // (or slower for a close finish), like a broadcast slow-motion
   slowmo() {
+    if (this.freezeUntil && performance.now() < this.freezeUntil) return 0;
     const r = this.race, tw = r.time[r.order[0]], close = r.time[r.order[1]] - tw < 0.12;
     if (this.tNow > tw - (close ? 2.5 : 1.5) && this.tNow < tw + 0.3) return (close ? 0.45 : 1) / this.speed;
-    if (this.freezeUntil && performance.now() < this.freezeUntil) return 0;
     return 1;
   }
 
@@ -269,135 +271,165 @@ class PixelRace extends HTMLElement {
   stateAt(t) {
     const tr = this.race.trace, H = this._field.horses.length;
     if (t <= 0) return { s: new Float64Array(H), y: Float64Array.from(this.race.gates, g => (g - 1) * 1.25 * 0.9), v: new Float64Array(H), k: new Uint8Array(H), e: new Float64Array(H).fill(1) };
-    const x = t / DT, k0 = Math.min(tr.s.length - 1, Math.floor(x)), k1 = Math.min(tr.s.length - 1, k0 + 1), f = x - k0;
+    const x = Math.max(0, t / DT - 1), k0 = Math.min(tr.s.length - 1, Math.floor(x))   /* step k is the state at (k + 1) DT */, k1 = Math.min(tr.s.length - 1, k0 + 1), f = x - k0;
     const L = (a) => Float64Array.from(a[k0], (v, i) => v + (a[k1][i] - v) * f);
     return { s: L(tr.s), y: L(tr.y), v: L(tr.v), k: tr.k[k0], e: L(tr.e) };
   }
 
-  targetCam(t) {
-    const st = this.stateAt(t), H = st.s.length;
-    const order = Array.from({ length: H }, (_, i) => i).sort((a, b) => st.s[b] - st.s[a]);
-    const viewM = this.W / PXM, D = this.course.distance;
-    if (this.follow >= 0) return st.s[this.follow] + viewM * 0.08;
-    const lead = st.s[order[0]];
-    if (t <= 0.5) return viewM * 0.25;
-    if (D - lead < 450) {
-      // the straight: the leader about three quarters of the way to the front
-      // edge, the next two in view; after the line, follow the winner out
-      const top = (st.s[order[0]] + st.s[order[1]] + st.s[order[2]]) / 3;
-      return Math.max(top, lead - viewM * 0.27);
+  // The programme: which camera is on air from when, planned from where the
+  // leader is. Bends get the cameras that show the bend, the finish is
+  // always side-on.
+  planCuts() {
+    const tr = this.race.trace, D = this.course.distance, c = this.course, cuts = [];
+    const cut = (t, cam) => { const l = cuts[cuts.length - 1]; if (!l || l[1] !== cam) cuts.push([t, cam]); };
+    cut(-99, "gate"); cut(2.6, "side");
+    const zone = (s) => c.inHomeStraight(s) ? "home" : c.inBend(s) ? "bend" : "back";
+    const cycle = { home: ["side", "stand"], back: ["stand", "side", "front"], bend: ["drone", "side", "rear"], last: ["front", "side"] };
+    let z = null, since = 8, n = 0, late = false;
+    for (let k = Math.round(8 / DT); k < tr.s.length; k++) {
+      const lead = Math.max(...tr.s[k]), t = k * DT;
+      if (lead >= D) break;
+      let q = zone(lead);
+      if (q === "home" && D - lead < 700) q = "last";
+      if (q !== z) { z = q; n = 0; since = t; cut(t, cycle[q][0]); continue; }
+      if (q === "last") { if (!late && t - since > 4.5) { late = true; cut(t, "side"); } continue; }
+      if (t - since > 9) { since = t; n = (n + 1) % cycle[q].length; cut(t, cycle[q][n]); }
     }
-    const mid = st.s[order[Math.min(H - 1, 5)]];
-    return Math.max(lead - viewM * 0.3, (lead + mid) / 2);
+    cut(this.race.time[this.race.order[0]] + 1.5, "winner");
+    // no shot shorter than 3 s
+    return cuts.filter((c, i) => i < 1 || i === cuts.length - 1 || cuts[i + 1][0] - c[0] >= 3).filter((c, i, a) => !i || a[i - 1][1] !== c[1]);
+  }
+  shotAt(t) {
+    if (this.camSel !== "auto") return this.camSel;
+    let k = 0;
+    while (k + 1 < this.cuts.length && this.cuts[k + 1][0] <= t) k++;
+    return this.cuts[k][1];
   }
 
-  // screen rows below the inside rail for y metres off it: the inner few metres, where most of
-  // the running is, get the most room; the outside of a full gate still fits
-  latY(y) { return (this.trackBot - this.trackTop - 6) * (1 - Math.exp(-y / 4.5)) / (1 - Math.exp(-18 / 4.5)); }
-  // ground offset in pixels at distance s: the hills, and in a bend the
-  // track curving away from the camera at both sides of the screen
-  gOff(s, groundAt) {
-    const u = (this.sx(s) - this.W / 2) / (this.W / 2);
-    return this.groundY(s) - groundAt * 0.6 - (this.bendAmt || 0) * 9 * u * u;
+  // Where a camera stands and looks, from the smoothed focus F (s, y: what it
+  // follows; lead, back: the ends of the leading group; wide: its outermost horse)
+  camera(shot, F) {
+    const V = this.view, D = this.course.distance, k = this.W / BASE_W, H = this.H;
+    const P = (s, y, z) => { const [X, Y] = V.posS(s, y); return [X, Y, V.zS(s) + z]; };
+    switch (shot) {
+      case "gate": {
+        const wide = this._field.horses.length * STALL;
+        return { pos: P(15, wide * 0.5 + 7, 4.2), look: P(0, wide * 0.5 - 0.5, 0.9), f: 215 * k, cy: H * 0.52 };
+      }
+      case "front": return { pos: P(F.lead + 13, F.y + 2.4, 3.5), look: P(F.lead - 9, F.y + 0.3, 1.1), f: 235 * k, cy: H * 0.47 };
+      case "winner": return { pos: P(F.lead + 9, F.y + 4.5, 2.4), look: P(F.lead, F.y, 1.35), f: 235 * k, cy: H * 0.55 };
+      case "rear": return { pos: P(F.s - 14, F.y + 1.6, 5.2), look: P(F.s + 8, F.y * 0.7 + 0.6, 0.6), f: 225 * k, cy: H * 0.45 };
+      case "drone": return { pos: P(F.s - 25, F.y + 13, 19), look: P(F.s + 7, F.y - 1, 0), f: 230 * k, cy: H * 0.46 };
+      case "ride": return { pos: P(F.s - 1.8, F.y, 2.65), look: P(F.s + 16, F.y * 0.85, 1.35), f: 200 * k, cy: H * 0.45 };
+      case "stand": {
+        // fixed on the stand roof: pans and zooms with the leading group
+        const w = V.standWall, X = V.flat ? w.X0 + 110 : V.mx > 0 ? w.X0 + 120 : w.X1 - 120, pos = [X, w.Y + 1, 24];
+        const m = P((F.lead + F.back) / 2, F.y, 0.8), d = Math.hypot(m[0] - X, m[1] - pos[1], 25);
+        // how much of the group's length shows sideways from here
+        const a = P(F.lead, F.y, 0), b = P(F.back, F.y, 0), ux = (m[1] - pos[1]) / d, uy = -(m[0] - X) / d;
+        const across = Math.abs((a[0] - b[0]) * ux + (a[1] - b[1]) * uy) + 9;
+        return { pos, look: m, f: Math.min(9, d / Math.max(20, across)) * this.W, cy: H * 0.56 };
+      }
+      default: {
+        // side: from outside the pack, looking in across the course
+        const s = Math.min(F.s, D), y = Math.max(17, F.wide + 9.5);
+        return { pos: P(s, y, 5.4), look: P(s, F.y + 0.5, 1.25), f: 235 * k * (y - F.y) / 15, cy: H * 0.53 };
+      }
+    }
   }
-  sx(s) { return Math.round(this.W / 2 + this.runDir * (s - this.camS) * PXM); }
-  groundY(s) { return -EXAG * this.course.elevation(Math.max(0, Math.min(this.course.distance + 300, s))); }
+
+  // what the camera follows at time t
+  focus(st, shot) {
+    const order = Array.from({ length: st.s.length }, (_, i) => i).sort((a, b) => st.s[b] - st.s[a]);
+    const D = this.course.distance, n = order.length, lead = st.s[order[0]], fo = this.follow;
+    const top = order.slice(0, Math.min(n, 6)), ys = top.map(i => st.y[i]);
+    const y = ys.reduce((a, b) => a + b, 0) / ys.length;
+    const wide = Math.max(...order.filter(i => st.s[i] > lead - 30).map(i => st.y[i]));
+    if (shot === "winner") { const w = this.race.order[0]; return { s: st.s[w], lead: st.s[w], back: st.s[w], y: st.y[w], wide }; }
+    if (shot === "ride") { const i = this.rider(st); return { s: st.s[i], lead: st.s[i], back: st.s[i], y: st.y[i], wide }; }
+    if (fo >= 0) return { s: st.s[fo] + (shot === "side" ? 1.5 : 0), lead: st.s[fo] + (shot === "front" ? 1 : 6), back: st.s[fo] - 6, y: st.y[fo], wide: Math.max(wide, st.y[fo]) };
+    const mid = st.s[order[Math.min(n - 1, 5)]], back = st.s[order[Math.min(n - 1, 11)]];
+    if (shot === "side") {
+      if (D - lead < 450 && !(D - lead > 60 && lead < 5)) {
+        // over the last 60 m the camera draws level with the line and stays there
+        const s = Math.max((lead + st.s[order[1]] + st.s[order[2]]) / 3, lead - 6), w = Math.min(1, Math.max(0, (60 - D + lead) / 52));
+        return { s: s + (D - s) * w, lead, back, y, wide };
+      }
+      return { s: Math.max(lead - 8, (lead + mid) / 2), lead, back, y, wide };
+    }
+    if (shot === "rear" || shot === "drone") return { s: Math.max(lead - 12, (lead + mid) / 2), lead, back, y, wide };
+    return { s: lead, lead, back: Math.max(back, lead - 45), y, wide };
+  }
+  // The engine lets horses share a path; on screen no two may overlap, so
+  // horses level with each other are eased apart sideways, from the rail out.
+  spread(st, dt, snap) {
+    const n = st.s.length, out = new Float64Array(n), done = [];
+    for (const i of Array.from({ length: n }, (_, i) => i).sort((a, b) => st.y[a] - st.y[b] || a - b)) {
+      let y = Math.max(st.y[i], 0.6);
+      for (const j of done) {
+        const d = Math.abs(st.s[i] - st.s[j]), near = Math.min(1, Math.max(0, (3.4 - d) / 0.9));
+        if (near > 0) y = Math.max(y, st.y[i] + (out[j] + 0.95 - st.y[i]) * near);
+      }
+      out[i] = y; done.push(i);
+    }
+    if (snap || !this.ySeen) this.ySeen = out;
+    else { const a = 1 - Math.exp(-dt * 2.5); for (let i = 0; i < n; i++) this.ySeen[i] += (out[i] - this.ySeen[i]) * a; }
+    return Float64Array.from(this.ySeen);
+  }
+  // whose saddle the riding camera is on: the followed horse, or one toward the back, with the field in front
+  rider(st) {
+    if (this.follow >= 0) return this.follow;
+    if (this._rider == null || this._riderRace !== this.race) {
+      const D = this.course.distance, tr = this.race.trace.s, k = Math.min(tr.length - 1, Math.max(0, tr.findIndex(a => Math.max(...a) > D * 0.6)));
+      this._rider = Array.from(tr[k], (s, i) => [s, i]).sort((a, b) => b[0] - a[0])[Math.floor(st.s.length * 0.75)][1];
+      this._riderRace = this.race;
+    }
+    return this._rider;
+  }
 
   draw(t) {
-    if (!this.W || !this.race || !this.sprites || !this.phase || this.phase.length !== this._field.horses.length) return;
-    const ctx = this.ctx, W = this.W, H = this.H, f = this._field, sc = this.scene, pal = this.pal;
+    if (!this.W || !this.race || !this.view || !this.phase || this.phase.length !== this._field.horses.length || !this._field.horses[0]._colors) return;
+    const ctx = this.ctx, W = this.W, H = this.H, f = this._field;
+    // a still picture stays as it is
+    const same = `${t}/${this.camSel}/${this.follow}/${this.seed}/${W}/${this.rain}/${this.freezeUntil && performance.now() < this.freezeUntil}`;
+    if (!this.playing && same === this._drawn && this._drawnRace === this.race) return;
+    this._drawn = same; this._drawnRace = this.race;
     const st = this.stateAt(t);
-    const N = f.horses.length, D = this.course.distance;
-    // camera
-    const tgt = this.targetCam(t);
-    const dtc = Math.max(0, (t - (this._lastT ?? t)));
-    this._lastT = t;
-    this.camS += (tgt - this.camS) * (dtc > 0 ? 1 - Math.exp(-dtc * 2.5) : 0);
-    if (t <= -PRE_ROLL + 0.01 || Math.abs(tgt - this.camS) > 200) this.camS = tgt;
-    const cam = this.camS;
-    const scroll = (layer, par, y) => {
-      const off = (((this.runDir * -cam * PXM * par) % sc.TW) + sc.TW) % sc.TW;
-      for (let x = -off; x < W; x += sc.TW) ctx.drawImage(layer, Math.round(x), y);
-    };
-    const groundAt = this.groundY(cam);
-    const inBend = this.course.inBend(Math.min(D - 1, Math.max(0, cam))) ? 1 : 0;
-    this.bendAmt = (this.bendAmt ?? 0) + (inBend - (this.bendAmt ?? 0)) * Math.min(1, dtc * 1.5);
-    // sky and scenery
-    ctx.drawImage(sc.sky, 0, 0);
-    scroll(sc.clouds, 0.02, 0);
-    scroll(sc.far, 0.06, 0);
-    // the stand-side straight shows the infield; elsewhere the far side
-    const homeView = this.course.inHomeStraight(Math.min(D - 1, Math.max(0, cam))) || (cam < 60 && this.course.inHomeStraight(60));
-    if (homeView !== this._homeView) { this._homeView = homeView; this._wipe = t; }
-    scroll(homeView ? sc.mid : sc.back, 0.35, sc.horizon - 10);
-    // inside rail band and turf, following the ground's rise
-    const top = this.trackTop, bot = this.trackBot;
-    for (let x = 0; x < W; x++) {
-      const s = cam + this.runDir * (x - W / 2) / PXM;
-      const g = Math.round(this.gOff(s, groundAt));
-      const stripe = Math.floor(((s % 12) + 12) % 12 / 6);
-      ctx.fillStyle = pal.turf[stripe];
-      ctx.fillRect(x, top - 4 + g, 1, bot - top + 14 - g);
-      ctx.fillStyle = pal.turfDark;
-      ctx.fillRect(x, top - 4 + g, 1, 2);
+    const N = f.horses.length, D = this.course.distance, tw = this.race.time[this.race.order[0]];
+    const dt = Math.max(0, t - (this._lastT ?? t)); this._lastT = t;
+    st.y = this.spread(st, dt, t <= 0 || dt > 1.5 || !this.foc);
+    // the shot, and its focus eased along; a new shot starts on its mark
+    const shot = this.shotAt(t), T = this.focus(st, shot);
+    if (shot !== this._shot || !this.foc || dt > 1.5) { this._shot = shot; this.foc = { ...T }; }
+    else {
+      const a = 1 - Math.exp(-dt * 2.2), F = this.foc, v = dt * 17 * (t > 1 ? 1 : 0);
+      const tied = shot === "ride" || shot === "winner";
+      for (const q of ["s", "lead", "back"]) { F[q] += Math.min(v, Math.max(0, T[q] - F[q])); F[q] += (T[q] - F[q]) * (tied ? 1 : a); }
+      for (const q of ["y", "wide"]) F[q] += (T[q] - F[q]) * (tied ? Math.min(1, dt * 6) : a);
     }
-    // finish line
-    if (Math.abs(D - cam) * PXM < W) {
-      const x = this.sx(D), g = Math.round(this.gOff(D, groundAt));
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(x, top + g - 2, 1, bot - top + 12);
-    }
-    // inside rail and its posts, furlong poles
-    this.drawRail(top - 7, cam, groundAt, true);
-    // goal post on the inside
-    if (Math.abs(D - cam) * PXM < W + 30) this.drawGoal(D, top - 7, groundAt);
-
-    // horses, far (inside) first
-    const ord = Array.from({ length: N }, (_, i) => i).sort((a, b) => st.y[a] - st.y[b]);
-    const dtA = Math.max(0, t - (this._animT ?? t)); this._animT = t;
-    const shadows = []; this.onScreen = [];
-    for (const i of ord) {
-      const s = st.s[i], x = this.sx(s);
-      if (x < -SW || x > W + SW) continue;
-      const gy = Math.round(top + 3 + this.latY(st.y[i]) + this.gOff(s, groundAt));
-      shadows.push([x, gy]);
-    }
-    ctx.fillStyle = "rgba(0,0,0,0.22)";
-    for (const [x, gy] of shadows) { ctx.fillRect(x - 12, gy + 1, 24, 2); ctx.fillRect(x - 9, gy + 3, 18, 1); }
-    for (const i of ord) {
-      const s = st.s[i], x = this.sx(s);
-      if (x < -SW || x > W + SW) continue;
-      const v = st.v[i];
-      this.phase[i] = (this.phase[i] + v * dtA / STRIDE) % 1;
-      const fr = t <= 0 ? 0 : Math.floor(this.phase[i] * FRAMES) % FRAMES;
-      const gy = Math.round(top + 3 + this.latY(st.y[i]) + this.gOff(s, groundAt));
-      const D2 = D - s;
-      const whip = st.k[i] && D2 < 420 && D2 > -5;
-      const set = whip ? this.sprites[i].whip : this.sprites[i].run;
-      ctx.drawImage(set[t <= 0 ? 0 : fr], x - SW / 2, gy - GROUND);
-      this.onScreen.push([i, x, gy - GROUND + SH / 2]);
-      if (i === this.follow) this.drawMarker(x, gy - GROUND - 4);
-      // kicked-up turf
-      if (v > 12 && Math.random() < 0.25 * dtA * 60) this.particles.push({ x: s - this.runDir * 0, y: gy, s: s - 2.2, h: 0, vh: 20 + Math.random() * 25, vs: -2 - Math.random() * 3, life: 0.5, c: this.rain ? (Math.random() < 0.5 ? "#c8d8f0" : "#6a7a8a") : Math.random() < 0.5 ? pal.turfDark : "#6b4a2a" });
-    }
-    if (t < 8 && Math.abs(cam) * PXM < W + 40) this.drawGate(t, groundAt);
-    // particles
-    for (const p of this.particles) {
-      p.life -= dtA; p.vh -= 120 * dtA; p.h += p.vh * dtA; p.s += p.vs * dtA;
-      if (p.h < 0) p.life = 0;
-      if (p.life > 0) { ctx.fillStyle = p.c; ctx.fillRect(this.sx(p.s), Math.round(p.y - p.h), 1, 1); }
-    }
-    this.particles = this.particles.filter(p => p.life > 0).slice(-240);
-
-    // outside rail and crowd in the foreground
-    this.drawRail(bot + 8, cam, groundAt, false);
-    const cy = bot + 14;
-    const off = (((this.runDir * -cam * PXM * 1.4) % sc.TW) + sc.TW) % sc.TW;
-    for (let x = -off; x < W; x += sc.TW) ctx.drawImage(sc.crowd, Math.round(x), cy + (this.excite(t) && (Math.floor(t * 6) & 1) ? -1 : 0));
-    // a quick wipe when the camera switches
-    if (this._wipe != null && t >= this._wipe && t - this._wipe < 0.35 && t > 0.5) {
-      const k = (t - this._wipe) / 0.35;
-      ctx.fillStyle = "#000"; for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, Math.round(4 * (1 - k)));
-    }
+    if (this._air !== shot) { this._air = shot; this.root.querySelectorAll(".cams button").forEach(b => b.classList.toggle("air", b.dataset.cam === shot)); }
+    const cam = this.camera(shot, this.foc), ride = shot === "ride" ? this.rider(st) : -1;
+    const order = Array.from({ length: N }, (_, i) => i).sort((a, b) => st.s[b] - st.s[a]);
+    const horses = f.horses.map((h, i) => {
+      this.phase[i] = (this.phase[i] + st.v[i] * dt / STRIDE) % 1;
+      const whip = !!st.k[i] && D - st.s[i] < 420 && D - st.s[i] > -5;
+      // turf (or spray) kicked up behind
+      if (st.v[i] > 12 && dt > 0 && Math.random() < 12 * dt) this.particles.push({ s: st.s[i] - 1.2, y: st.y[i] + (Math.random() - 0.5) * 0.4, z: 0.1, vz: 1.5 + Math.random() * 2.2, vs: 4 + Math.random() * 4, life: 0.7,
+        c: this.rain ? (Math.random() < 0.5 ? 0xfff0d8c8 : 0xff9a8a78) : this.course.surface !== "ダ" && Math.random() < 0.5 ? 0xff24522a : 0xff2a4a6b });
+      return { id: i, s: t <= 0 ? st.s[i] : st.s[i] - NOSE * Math.min(1, t / 3), y: st.y[i], phase: this.phase[i], whip, still: t <= 0, colors: h._colors, num: h._num, hide: i === ride };
+    });
+    for (const p of this.particles) { p.life -= dt; p.vz -= 9.8 * dt; p.z += p.vz * dt; p.s += p.vs * dt; if (p.z < 0) p.life = 0; }
+    this.particles = this.particles.filter(p => p.life > 0).slice(-160);
+    if (!this._signs || this._signsOf !== this.course) { this._signsOf = this.course; this._signs = this.hillStarts().map(s => ({ s, ...signBits("急坂", 10) })); }
+    const seen = this.view.render({
+      cam, time: t, focusS: shot === "gate" ? 0 : this.foc.s, horses, head: ride >= 0 ? horses[ride] : null,
+      gateT: t < 9 ? t : null, stalls: N, stallW: STALL, particles: this.particles, signs: this._signs, cheer: this.excite(t), noScreen: shot === "stand",
+      board: order.slice(0, 4).map(i => { const c = f.horses[i]._colors; return { n: f.horses[i]._num || i + 1, bg: c.cap[1], fg: c.capText }; }),
+    });
+    ctx.putImageData(this.view.img, 0, 0);
+    this.onScreen = seen;
+    const mark = seen.find(q => q[0] === this.follow);
+    if (mark) this.drawMarker(Math.round(mark[1]), Math.round(mark[4]) - 3);
     // rain on soft ground
     if (this.rain) {
       ctx.fillStyle = "rgba(200,210,230,0.55)";
@@ -411,12 +443,12 @@ class PixelRace extends HTMLElement {
       ctx.drawImage(a, Math.round((W - a.width) / 2), Math.round(H * 0.2));
       ctx.drawImage(b, Math.round((W - b.width) / 2), Math.round(H * 0.2) + a.height + 2);
     }
-    const tw = this.race.time[this.race.order[0]];
     if (this.photo && this.freezeUntil && performance.now() < this.freezeUntil) {
       const a = pixText("写真判定", Math.max(12, Math.round(W / 16)), "#ffffff", "#000000");
       ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, 0, W, H);
       ctx.drawImage(a, Math.round((W - a.width) / 2), Math.round(H * 0.3));
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(this.sx(D), 0, 1, H);
+      const q = this.view.project(...this.view.posS(D, 4), this.view.zS(D));
+      if (q) { ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(q[0]), 0, 1, H); }
     } else if (t > tw + 0.6) {
       const w = this.race.order[0], h = f.horses[w];
       const a = pixText("1着", Math.max(10, Math.round(W / 26)), "#ffcc4d");
@@ -426,6 +458,7 @@ class PixelRace extends HTMLElement {
       ctx.drawImage(a, Math.round((W - bw) / 2) + 6, y0 + Math.round((b.height - a.height) / 2));
       ctx.drawImage(b, Math.round((W - bw) / 2) + 10 + a.width, y0);
     }
+    if (t > 0 && t <= tw + 0.6) this.drawMap(st, order);     // not under the title or the winner's name
     // running order strip
     this.drawOrder(st, t);
     this.updateHud(st, t);
@@ -437,50 +470,60 @@ class PixelRace extends HTMLElement {
     return this.course.distance - Math.max(...tr.s[k]) < 400;
   }
 
-  drawRail(y0, cam, groundAt, inside) {
-    const ctx = this.ctx, W = this.W, pal = this.pal, D = this.course.distance;
-    const par = inside ? 1 : 1.12;
-    for (let x = 0; x < W; x++) {
-      const s = cam + this.runDir * (x - W / 2) / (PXM * par);
-      const g = Math.round(this.gOff(s, groundAt));
-      ctx.fillStyle = pal.rail; ctx.fillRect(x, y0 + g, 1, 2);
-      ctx.fillStyle = pal.railShade; ctx.fillRect(x, y0 + 2 + g, 1, 1);
-      if (Math.abs(((s % 4) + 4) % 4) < 1 / (PXM * par)) { ctx.fillStyle = pal.rail; ctx.fillRect(x, y0 + g, 1, 5); }
+  // the course from above with the field on it, so it is always clear which
+  // part of the course is on screen
+  drawMap(st, order) {
+    const V = this.view, W = this.W, f = this._field;
+    if (V.flat) return;
+    const mw = Math.round(W * 0.23), k = (mw - 8) / (V.L + 2 * (V.R + 14)), mh = Math.round(2 * (V.R + 14) * k) + 8;
+    const x0 = W - mw - 4, y0 = 33, px = ([X, Y]) => [x0 + mw / 2 + X * k, y0 + mh / 2 - Y * k];
+    if (!this.map) {
+      const c = document.createElement("canvas"); c.width = mw; c.height = mh;
+      const x = c.getContext("2d"), dot = (u, y, col, r) => { const [a, b] = px(V.at(u, y)); x.fillStyle = col; x.fillRect(Math.round(a - x0) - (r >> 1), Math.round(b - y0) - (r >> 1), r, r); };
+      x.fillStyle = "rgba(10,8,16,.72)"; x.fillRect(0, 0, mw, mh);
+      for (let u = 0; u < V.lap; u += 1.5 / k / 2) dot(u, 10, "#5fa850", 3);
+      const s = V.standWall, [ax, ay] = px([s.X0, s.Y]), [bx] = px([s.X1, s.Y]);
+      x.fillStyle = "#b8b0c0"; x.fillRect(Math.round(ax - x0), Math.round(ay - y0) - 1, Math.round(bx - ax), 2);
+      const [gx, gy] = px(V.posS(this.course.distance, 10)); x.fillStyle = "#ffffff"; x.fillRect(Math.round(gx - x0), Math.round(gy - y0) - 3, 1, 7);
+      this.map = c;
     }
-    if (!inside) return;
-    // furlong poles every 200 m to go, labelled in hundreds of metres
-    const first = Math.ceil((cam - W / PXM) / 200) * 200;
-    for (let s = first; s < cam + W / PXM; s += 200) {
-      const rem = D - s;
-      if (rem <= 0 || rem % 200 || rem > D) continue;
-      const x = this.sx(s), g = Math.round(this.gOff(s, groundAt));
-      for (let k = 0; k < 12; k++) { ctx.fillStyle = (k >> 1) & 1 ? "#d02828" : "#ffffff"; ctx.fillRect(x, y0 - 12 + k + g, 2, 1); }
-      this.digits(String(rem / 100), x - 2, y0 - 19 + g, "#fff", "#000");
+    const ctx = this.ctx;
+    ctx.drawImage(this.map, x0, y0);
+    for (let j = order.length - 1; j >= 0; j--) {
+      const i = order[j], [a, b] = px(V.posS(st.s[i], 10));
+      ctx.fillStyle = i === this.follow ? "#ffcc4d" : j === 0 ? "#ffffff" : (FRAME_COLORS[f.horses[i]._frame] || FRAME_COLORS[1])[0];
+      ctx.fillRect(Math.round(a) - 1, Math.round(b) - 1, j === 0 || i === this.follow ? 3 : 2, j === 0 || i === this.follow ? 3 : 2);
     }
+    // where the camera is
+    const c = V.cam, [a, b] = px([c.X, c.Y]);
+    if (a > x0 && b > y0 && a < x0 + mw && b < y0 + mh) { ctx.fillStyle = "#ff5a4d"; ctx.fillRect(Math.round(a), Math.round(b), 1, 1); ctx.fillRect(Math.round(a + c.fx * 2), Math.round(b - c.fy * 2), 1, 1); }
   }
 
-  drawGoal(D, y0, groundAt) {
-    const ctx = this.ctx, x = this.sx(D), g = Math.round(this.gOff(D, groundAt));
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y0 - 26 + g, 2, 30);
-    ctx.fillStyle = "#d02828"; ctx.fillRect(x - 5, y0 - 34 + g, 12, 10);
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 3, y0 - 32 + g, 8, 6);
-    ctx.fillStyle = "#d02828"; ctx.fillRect(x, y0 - 31 + g, 2, 4);
+  // the part of the course at distance s, in words
+  whereAt(s) {
+    const c = this.course;
+    if (!c.bend) return ["直線", ""];
+    const u = c.lapU(Math.min(s, c.distance - 0.01)), b = c.bend;
+    if (u < b) return ["1〜2コーナー", "カーブ"];
+    if (u < b + c.straight) return ["向正面", "直線"];
+    if (u < 2 * b + c.straight) return ["3〜4コーナー", "カーブ"];
+    return [c.distance - s < c.straight + 5 ? "最後の直線" : "スタンド前", "直線"];
   }
 
-  // the starting gate: one stall per horse, stepped out across the track;
-  // posts and the roof beam are drawn over the horses, the front doors
-  // are shut until the off and then fold back
-  drawGate(t, groundAt) {
-    const ctx = this.ctx, N = this._field.horses.length, d = this.runDir;
-    const x0 = this.sx(0), xf = x0 + d * 19, xb = x0 - d * 17;
-    for (let g = 1; g <= N; g++) {
-      const gy = Math.round(this.trackTop + 3 + this.latY((g - 1) * 1.25 * 0.9) - groundAt * 0.6);
-      ctx.fillStyle = "#1f5a33"; ctx.fillRect(Math.min(xb, xf), gy - 28, Math.abs(xf - xb) + 2, 3);
-      ctx.fillStyle = "#3f9a5a"; ctx.fillRect(Math.min(xb, xf), gy - 28, Math.abs(xf - xb) + 2, 1);
-      ctx.fillStyle = "#2f7a46"; ctx.fillRect(xf, gy - 27, 2, 27); ctx.fillRect(xb, gy - 27, 2, 27);
-      if (t <= 0) { ctx.fillStyle = "#d8dcd4"; ctx.fillRect(xf - d * 2, gy - 20, 2, 14); ctx.fillStyle = "#8a908a"; ctx.fillRect(xf - d * 2, gy - 13, 2, 1); }
-      else if (t < 1.2) { ctx.fillStyle = "#d8dcd4"; ctx.fillRect(xf + d * 2, gy - 20, d * Math.round(8 * Math.min(1, t * 3)), 2); }
+  // distances run where the ground starts to climb by at least a metre
+  hillStarts() {
+    if (this._hillKey === this.course) return this._hills;
+    const D = this.course.distance, out = [];
+    let up = false, a = 0;
+    for (let s = 0; s <= D + 2; s += 2) {
+      const g = this.course.grade(s) > 0.004;
+      if (g && !up) a = s;
+      if (!g && up && this.course.elevation(s) - this.course.elevation(a) >= 1) out.push(a);
+      up = g;
     }
+    if (up && this.course.elevation(D) - this.course.elevation(a) >= 1) out.push(a);
+    this._hillKey = this.course; this._hills = out;
+    return out;
   }
 
   drawMarker(x, y) {
@@ -506,7 +549,7 @@ class PixelRace extends HTMLElement {
     ctx.fillStyle = "#0c0b11"; ctx.fillRect(0, y - 3, W, 13);
     order.forEach((i, k) => {
       const fc = FRAME_COLORS[f.horses[i]._frame] || FRAME_COLORS[1];
-      const x = 2 + (this.runDir < 0 ? k : k) * bw;
+      const x = 2 + k * bw;
       ctx.fillStyle = "#000"; ctx.fillRect(x, y - 1, bw - 1, 9);
       ctx.fillStyle = fc[0]; ctx.fillRect(x + 1, y, bw - 3, 7);
       const n = String(f.horses[i]._num || i + 1);
@@ -535,6 +578,8 @@ class PixelRace extends HTMLElement {
     const g = this.$(".gauge");
     g.hidden = !(fo >= 0 && show >= 0);
     if (!g.hidden) g.firstChild.style.width = `${Math.round(100 * st.e[show])}%`;
+    const [part, kind] = this.whereAt(lead), wt = `${part}${kind && !part.endsWith(kind) ? `<b> ${kind}</b>` : ""}`, we = this.$(".where");
+    if (this._where !== wt) { this._where = wt; we.innerHTML = wt; }
     const ct = fmtTime(Math.max(0, Math.min(t, this.race.time[this.race.order[0]])));
     if (clk.textContent !== ct) clk.textContent = ct;
   }
@@ -725,8 +770,15 @@ class PixelRace extends HTMLElement {
   }
 }
 
+// lettering as on/off bits, for boards drawn inside the 3D view
+function signBits(str, size) {
+  const c = pixText(str, size, "#ffffff", "#000000"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  return { w: c.width, h: c.height, on: Uint8Array.from({ length: c.width * c.height }, (_, i) => d[i * 4 + 3] && d[i * 4] > 128 ? 1 : 0) };
+}
+
 // Text drawn small and snapped to whole pixels (alpha thresholded), so
 // Japanese reads as pixel lettering inside the canvas. Cached per string.
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 const TEXT_CACHE = new Map();
 function pixText(str, size, color, outline = "#000") {
   const key = str + size + color + outline;

@@ -493,7 +493,7 @@ function theaterView(r) {
       document.head.appendChild(s);
     }
     const drawn = r.horses.some((h) => h.number);
-    return `<p class="small sub" style="margin:0">横から見た中継風のドット絵で、このレースを走らせます。各馬の脚質・末脚・スタミナで走り、何千回も走らせるとAI勝率どおりの割合で勝つように強さを合わせてあります。<b>${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}AI勝率がまだ暫定なので、このレースの強さも暫定です。</b></p>
+    return `<p class="small sub" style="margin:0">中継風のドット絵で、このレースを走らせます。カメラは横・正面・後ろ・スタンド・ドローン・騎手目線から選べ、今がカーブか直線かも画面に出ます。各馬の脚質・末脚・スタミナで走り、何千回も走らせるとAI勝率どおりの割合で勝つように強さを合わせてあります。<b>${drawn ? "枠は発表どおりです。" : "枠順は未発表なので、毎回くじで決めています。"}AI勝率がまだ暫定なので、このレースの強さも暫定です。</b></p>
     <div class="pixel"><pixel-race src="${esc(r.pixel)}"></pixel-race></div>
     ${r.theater ? `<p class="small" style="margin:0"><button type="button" class="linkbtn" data-view="top">真上から見る版（コース全体の位置取り）</button></p>` : ""}`;
   }
