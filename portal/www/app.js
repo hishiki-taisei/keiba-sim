@@ -264,22 +264,24 @@ function aiSwitch(r) {
 }
 function preView(r) {
   const L = r.pre.list, c = L.includes(state.cond) ? state.cond : L.includes(r.going) ? r.going : L[0];
-  const now = r.pre.rates[c], base = r.pre.rates[L[0]];
+  const col = (k, i) => Object.fromEntries(Object.entries(r.pre.rates[k]).map(([n, v]) => [n, v[i]]));
+  const now = col(c, 0), top3 = col(c, 1), base = col(L[0], 0);
   const hs = r.horses.filter((h) => now[h.name] != null).sort((a, b) => now[b.name] - now[a.name]);
   const max = now[hs[0].name], hasOdds = hs.some((h) => h.odds);
   const rec = (x) => (x && x.some((v) => v) ? x.join("-") : "なし");
   const diff = (d) => { const v = (d * 100).toFixed(1); return Number(v) === 0 ? "±0" : d > 0 ? "+" + v : "−" + v.slice(1); };
   return `<p style="margin:0">過去の成績・騎手・枠などだけで出した勝率です。<b>当日のオッズは使っていません</b>（過去のレースでの人気は使います）。</p>
     <div class="condbar"><span class="small"><b>馬場</b></span><span class="seg">${L.map((k) => `<button type="button" data-cond="${esc(k)}" aria-pressed="${k === c}">${esc(k)}</button>`).join("")}</span></div>
-    <div class="tw"><table class="aitab pretab"><thead><tr><th class="c">順</th><th class="c">番</th><th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">独自AI<div class="hs">${esc(c)}</div></th>${c !== L[0] ? `<th class="r">${esc(L[0])}との差</th>` : ""}<th class="r">オッズ込み</th></tr></thead><tbody>
+    <div class="tw"><table class="aitab pretab"><thead><tr><th class="c">順</th><th class="c">番</th><th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">独自AI<div class="hs">${esc(c)}${c !== L[0] ? `・${esc(L[0])}比` : ""}</div></th><th class="r">3着内率</th><th class="r">オッズ込み</th></tr></thead><tbody>
     ${hs.map((h, i) => { const d = now[h.name] - base[h.name]; return `<tr><td class="c">${i + 1}</td><td class="wk w${h.frame || 0}">${h.number ?? ""}</td>
       <td><div class="hn">${esc(h.name)}</div><div class="hs">道悪 ${rec(h.records?.heavy)}</div></td>
       ${hasOdds ? `<td class="r nw">${h.odds ?? "–"}<div class="hs">${h.pop ?? "-"}人気</div></td>` : ""}
-      <td class="r nw"><div class="pbar"><span class="tr wide"><i style="width:${(now[h.name] / max) * 100}%"></i></span><b>${pct(now[h.name])}</b></div></td>
-      ${c !== L[0] ? `<td class="r nw${d >= 0.0045 ? " sp" : d <= -0.0045 ? " sm" : ""}">${diff(d)}</td>` : ""}
+      <td class="r nw"><div class="pbar"><span class="tr wide"><i style="width:${(now[h.name] / max) * 100}%"></i></span><b>${pct(now[h.name])}</b></div>${c !== L[0] ? `<div class="hs"><span class="${d >= 0.0045 ? "sp" : d <= -0.0045 ? "sm" : ""}">${diff(d)}</span></div>` : ""}</td>
+      <td class="r">${pct(top3[h.name], 0)}</td>
       <td class="r">${pct(h.p_ai)}</td></tr>`; }).join("")}
     </tbody></table></div>
-    <p class="small sub" style="margin:0">「道悪」は、芝の稍重・重・不良での1着-2着-3着-着外の回数です。差は0.5ポイント以上で緑か赤になります。</p>
+    <p class="small sub" style="margin:0">「道悪」は、芝の稍重・重・不良での1着-2着-3着-着外の回数です。参考に載せているもので、道悪成績だけで勝率が上がる効果は、過去のレースでは確認できませんでした。</p>
+    <p class="small sub" style="margin:0">道悪で数字が動くのは、主に上位の馬の勝率が少し下がり、その分がほかの馬に回るためです。重と不良はほぼ同じ値です。「荒れた馬場」は、足しても予想が良くならなかったので入れていません。</p>
     <p class="small sub" style="margin:0">過去のレースでは、オッズ込みのAIの方が正確でした。印と買い目は、オッズ込みのAIで出しています。馬場を選んでもそちらは変わりません。<a href="#about">計算方法</a></p>`;
 }
 

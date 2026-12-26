@@ -1031,8 +1031,8 @@ def main():
     if cond_csv.exists():  # the model that does not see the day's odds, under each track condition
         c = pd.read_csv(cond_csv)
         names = {h["name"] for h in kikka["horses"]}
-        rates = {k: {n: num(p, 4) for n, p in zip(g["horse_name"], g["p_preodds"])} for k, g in c.groupby("cond", sort=False)}
-        assert all(set(v) == names and abs(sum(v.values()) - 1) < 0.01 for v in rates.values()), "ai_win_cond.csv: horses or totals off"
+        rates = {k: {x.horse_name: [num(x.p_preodds, 4), num(x.p_top3_preodds, 4)] for x in g.itertuples()} for k, g in c.groupby("cond", sort=False)}
+        assert all(set(v) == names and abs(sum(x[0] for x in v.values()) - 1) < 0.01 for v in rates.values()), "ai_win_cond.csv: horses or totals off"
         kikka["pre"] = {"list": list(rates), "rates": rates}
     if args.pixel_note:
         kikka["pixel_note"] = args.pixel_note
