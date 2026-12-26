@@ -598,7 +598,6 @@ def race_payload(race, entrants, df, cut, payouts, preds=None):
                 "course_exact": record(hist, (hist["venue"] == race["venue"]) & (hist["surface"] == race["surface"])
                                        & (hist["distance"] == race["distance"])),
                 "heavy": record(hist, hist["going"].isin(["稍重", "重", "不良"]) & (hist["surface"] == race["surface"])),
-                "good": record(hist, (hist["going"] == "良") & (hist["surface"] == race["surface"])),
             },
             "prize": num(hist["prize"].sum(), 0),
             "jockey_rec": cut.jockey_rec(e.get("jockey_id"), e.get("jockey_name")),
@@ -921,7 +920,6 @@ def main():
                     help="gate-aware race simulation for the featured race (optional)")
     ap.add_argument("--today", default=f"/mnt/project-files/keiba-sim/betting/predictions/{KIKKA['date']}.csv",
                     help="betting model's predictions for the race day of the featured race (optional)")
-    ap.add_argument("--cond-note", default="", help="how the AI win rate changes with the track condition")
     ap.add_argument("--pixel-note", default="", help="caveat shown above the pixel race")
     ap.add_argument("--ai-note", default="", help="explanation of the AI win rate shown under the AI table")
     ap.add_argument("--featured-only", action="store_true", help="rebuild only the upcoming race (fast)")
@@ -1030,12 +1028,12 @@ def main():
         for h in kikka["horses"]:
             h["p_top3"] = num(t3.get(h["name"]), 4)
     cond_csv = ai_win.with_name("ai_win_cond.csv")
-    if cond_csv.exists():  # the AI win rate under each track condition, for the page's switch
+    if cond_csv.exists():  # the model that does not see the day's odds, under each track condition
         c = pd.read_csv(cond_csv)
         names = {h["name"] for h in kikka["horses"]}
-        rates = {k: {x.horse_name: [num(x.p_win, 4), num(x.p_top3, 4)] for x in g.itertuples()} for k, g in c.groupby("cond", sort=False)}
-        assert all(set(v) == names and abs(sum(x[0] for x in v.values()) - 1) < 0.01 for v in rates.values()), "ai_win_cond.csv: horses or totals off"
-        kikka["cond"] = {"list": list(rates), "rates": rates, "note": args.cond_note}
+        rates = {k: {n: num(p, 4) for n, p in zip(g["horse_name"], g["p_preodds"])} for k, g in c.groupby("cond", sort=False)}
+        assert all(set(v) == names and abs(sum(v.values()) - 1) < 0.01 for v in rates.values()), "ai_win_cond.csv: horses or totals off"
+        kikka["pre"] = {"list": list(rates), "rates": rates}
     if args.pixel_note:
         kikka["pixel_note"] = args.pixel_note
     if "pixel" not in kikka:  # the top-down replay is tuned to the AI's win rates; the pixel race replaces it

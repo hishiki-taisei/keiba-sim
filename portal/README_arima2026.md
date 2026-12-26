@@ -14,3 +14,4 @@
    能力値 pixel-race/web/data/arima2026.json もドット絵のスレッドが作ったものをそのままコピーする。
    シミュレーションの勝率をAI勝率に合わせる調整はしない（12/24 taiseiさんの指示）。注意書きは PIXEL_NOTE="…" ./portal/arima_refresh.sh で出す。
 7. シミュの勝率（ドット絵・展開シミュ）はうまミルに載せない（12/24 taiseiさんの希望）。ドット絵の部品にも勝率の表示はない。arima_sim.csv は残してあるが使っていない。
+8. AI予想タブの「独自AIのみ」：ai_win_cond.csv（horse_name, cond, p_preodds）を馬場ごとに表示。馬場の切り替えはこの表だけ。印・買い目はオッズ込みのAI。

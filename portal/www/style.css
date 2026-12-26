@@ -382,4 +382,4 @@ tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font
 }
 .condbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .condbar .seg button { padding: 7px 14px; min-height: 40px; }
-.condt .on { background: var(--open); font-weight: 700; }
+.pretab .hs { font-weight: 400; }

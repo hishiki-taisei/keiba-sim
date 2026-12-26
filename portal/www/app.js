@@ -248,40 +248,39 @@ function raceView(r) {
   tabs.push(["data", "データ"]);
   if (done(r)) tabs.push(["result", "結果"]);
   tabs.push(["bet", "買い目"]);
-  applyCond(r);
   const view = { card: cardView, look: lookView, pp: ppView, ai: aiView, trend: trendView, race: theaterView, data: dataView, result: resultView, bet: betView }[state.tab](r);
   return `${raceNav(r)}${raceHead(r)}
     ${r.note ? `<p class="notice" style="margin:0">※${esc(r.note)}</p>` : ""}
     ${r.pixel || r.replay || r.theater ? `<div class="racebtn"><button type="button" class="btn${state.tab === "race" ? " on" : ""}" data-tab="race">▶ ${r.pixel ? "ドット絵でレースを見る" : r.replay ? "レース再現" : "展開"}${r.pixel ? "" : "を見る"}</button><span class="small sub">脚質と枠からレースを走らせます</span></div>` : ""}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${l}</button>`).join("")}</div>
-    ${["card", "ai", "bet"].includes(state.tab) ? condBar(r) : ""}
     ${view}`;
 }
 
-// --- 馬場の切り替え: every view reads h.p_ai / h.p_top3, so switching the track condition swaps those two
-const condOf = (r) => (r.cond.list.includes(state.cond) ? state.cond : r.cond.list.includes(r.going) ? r.going : r.cond.list[0]);
-function applyCond(r) {
-  if (!r?.cond) return;
-  const rates = r.cond.rates[condOf(r)];
-  for (const h of r.horses) if (rates[h.name]) [h.p_ai, h.p_top3] = rates[h.name];
+// --- 独自AI: the model that never sees the day's odds, with a switch for the track condition.
+// It has its own table; the marks, bets and every other view keep the odds-corrected p_ai.
+function aiSwitch(r) {
+  if (!r.pre || !r.ai_odds) return "";
+  return `<div class="condbar"><span class="seg">${[["odds", "オッズ込みのAI"], ["pre", "独自AIのみ"]].map(([k, l]) => `<button type="button" data-aikind="${k}" aria-pressed="${k === (state.aikind === "pre" ? "pre" : "odds")}">${l}</button>`).join("")}</span></div>`;
 }
-function condBar(r) {
-  if (!r.cond || done(r)) return "";
-  const c = condOf(r);
-  return `<div class="condbar"><span class="small"><b>馬場を選ぶ</b></span><span class="seg">${r.cond.list.map((k) => `<button type="button" data-cond="${esc(k)}" aria-pressed="${k === c}">${esc(k)}</button>`).join("")}</span>
-    <span class="small sub">AI勝率・印・買い目が「${esc(c)}」の値になります</span></div>`;
-}
-function condView(r) {
-  if (!r.cond) return "";
-  const L = r.cond.list, c = condOf(r), base = r.cond.rates[L[0]];
-  const hs = r.horses.filter((h) => base[h.name]).sort((a, b) => r.cond.rates[c][b.name][0] - r.cond.rates[c][a.name][0]);
+function preView(r) {
+  const L = r.pre.list, c = L.includes(state.cond) ? state.cond : L.includes(r.going) ? r.going : L[0];
+  const now = r.pre.rates[c], base = r.pre.rates[L[0]];
+  const hs = r.horses.filter((h) => now[h.name] != null).sort((a, b) => now[b.name] - now[a.name]);
+  const max = now[hs[0].name], hasOdds = hs.some((h) => h.odds);
   const rec = (x) => (x && x.some((v) => v) ? x.join("-") : "なし");
-  const cls = (d) => (d >= 0.005 ? " sp" : d <= -0.005 ? " sm" : "");
-  return `<section class="blk"><h3>馬場ごとのAI勝率</h3>
-    <div class="tw"><table class="mini condt"><thead><tr><th>馬</th>${L.map((k) => `<th class="r${k === c ? " on" : ""}">${esc(k)}</th>`).join("")}</tr></thead><tbody>
-    ${hs.map((h) => `<tr><td class="nw">${h.number ? waku(h.frame, h.number) + " " : ""}${esc(short(h.name))}<div class="hs">道悪 ${rec(h.records?.heavy)}</div></td>${L.map((k) => { const v = r.cond.rates[k][h.name][0]; return `<td class="r${k === c ? " on" : ""}${cls(v - base[h.name][0])}">${pct(v)}</td>`; }).join("")}</tr>`).join("")}
+  const diff = (d) => { const v = (d * 100).toFixed(1); return Number(v) === 0 ? "±0" : d > 0 ? "+" + v : "−" + v.slice(1); };
+  return `<p style="margin:0">過去の成績・騎手・枠などだけで出した勝率です。<b>当日のオッズは使っていません</b>（過去のレースでの人気は使います）。</p>
+    <div class="condbar"><span class="small"><b>馬場</b></span><span class="seg">${L.map((k) => `<button type="button" data-cond="${esc(k)}" aria-pressed="${k === c}">${esc(k)}</button>`).join("")}</span></div>
+    <div class="tw"><table class="aitab pretab"><thead><tr><th class="c">順</th><th class="c">番</th><th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">独自AI<div class="hs">${esc(c)}</div></th>${c !== L[0] ? `<th class="r">${esc(L[0])}との差</th>` : ""}<th class="r">オッズ込み</th></tr></thead><tbody>
+    ${hs.map((h, i) => { const d = now[h.name] - base[h.name]; return `<tr><td class="c">${i + 1}</td><td class="wk w${h.frame || 0}">${h.number ?? ""}</td>
+      <td><div class="hn">${esc(h.name)}</div><div class="hs">道悪 ${rec(h.records?.heavy)}</div></td>
+      ${hasOdds ? `<td class="r nw">${h.odds ?? "–"}<div class="hs">${h.pop ?? "-"}人気</div></td>` : ""}
+      <td class="r nw"><div class="pbar"><span class="tr wide"><i style="width:${(now[h.name] / max) * 100}%"></i></span><b>${pct(now[h.name])}</b></div></td>
+      ${c !== L[0] ? `<td class="r nw${d >= 0.0045 ? " sp" : d <= -0.0045 ? " sm" : ""}">${diff(d)}</td>` : ""}
+      <td class="r">${pct(h.p_ai)}</td></tr>`; }).join("")}
     </tbody></table></div>
-    <p class="small sub" style="margin:2px 0 0">${esc(L[0])}より0.5ポイント以上高いと緑、低いと赤です。馬名の下の「道悪」は、芝の稍重・重・不良での1着-2着-3着-着外の回数です。${esc(r.cond.note || "")}</p></section>`;
+    <p class="small sub" style="margin:0">「道悪」は、芝の稍重・重・不良での1着-2着-3着-着外の回数です。差は0.5ポイント以上で緑か赤になります。</p>
+    <p class="small sub" style="margin:0">過去のレースでは、オッズ込みのAIの方が正確でした。印と買い目は、オッズ込みのAIで出しています。馬場を選んでもそちらは変わりません。<a href="#about">計算方法</a></p>`;
 }
 
 // --- 出馬表
@@ -552,6 +551,7 @@ function fitReplay() {
 
 // --- AI予想
 function aiView(r) {
+  if (r.pre && r.ai_odds && state.aikind === "pre") return aiSwitch(r) + preView(r);
   const hs = r.horses.filter((h) => h.p_ai != null).sort((a, b) => b.p_ai - a.p_ai);
   const max = Math.max(...hs.map((h) => Math.max(h.p_ai, h.p_market ?? 0)), 0.01);
   const hasNum = hs.some((h) => h.number), hasOdds = hs.some((h) => h.odds);
@@ -576,12 +576,11 @@ function aiView(r) {
   }).join("");
   const value = hasOdds ? hs.filter((h) => ev(h) >= 1.1 && h.p_ai >= 0.03) : [];
   const gap = hasAb && hasOdds ? hs.filter((h) => h.p_market >= 0.03 || h.p_ability >= 0.05).sort((a, b) => Math.abs(b.p_ability - b.p_market) - Math.abs(a.p_ability - a.p_market)).slice(0, 2) : [];
-  return `${hasOdds ? `<p style="margin:0">${value.length ? `AI勝率×単勝オッズが1.1を超えるのは ${value.map((h) => `<b>${h.number ?? ""} ${esc(h.name)}</b>（${ev(h).toFixed(2)}）`).join("、")} です。` : "AI勝率×単勝オッズが1.1を超える馬はいません。"}
+  return `${aiSwitch(r)}${hasOdds ? `<p style="margin:0">${value.length ? `AI勝率×単勝オッズが1.1を超えるのは ${value.map((h) => `<b>${h.number ?? ""} ${esc(h.name)}</b>（${ev(h).toFixed(2)}）`).join("、")} です。` : "AI勝率×単勝オッズが1.1を超える馬はいません。"}
     ${gap.length ? `過去の走りだけで見たAIと人気の差が大きいのは ${gap.map((h) => `<b>${esc(h.name)}</b>（走りだけ${pct(h.p_ability, 0)}・人気${pct(h.p_market, 0)}）`).join("、")}。` : ""}
     ${r.odds_time ? `<span class="small sub">オッズは${esc(r.odds_time.slice(5, 16).replace("-", "/"))}時点</span>` : ""}
     ${done(r) ? "" : `<button type="button" class="linkbtn" data-tab="bet">買い目タブ</button>に、オッズとAI勝率から見た券種ごとの買い方があります。`}</p>` : ""}
     <div class="tw"><table class="aitab"><thead><tr><th class="c">印</th>${hasNum ? `<th class="c">番</th>` : ""}<th>馬名</th>${hasOdds ? `<th class="r">単勝</th>` : ""}<th class="r">${term("AI勝率")}<div class="hs pc">下段は人気から見た勝率</div></th>${hasSim && simSame ? `<th class="r">稍重なら<div class="hs">重なら</div></th>` : ""}${hasSim && !simSame ? `<th class="r">${r.ai_note ? "展開シミュ<div class=\"hs\">別のAI</div>" : `展開シミュ<div class="hs">${hs.some((h) => h.sim?.win_soft != null) ? "枠順・道悪込み" : "枠順・ペース込み"}</div>`}</th>` : ""}${hasAb ? `<th class="r pc">走りだけ<div class="hs">オッズなしのAI</div></th>` : ""}${hasOdds ? `<th class="r">${term("期待値")}</th>` : `<th class="r pc">${term("適正オッズ")}</th>`}<th class="r">${term("3着内率")}</th><th class="c pc">データ</th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${condView(r)}
     ${consensusView(r, hs)}
     ${outlookView(r, hs)}
     ${hasOdds ? "" : fairView(r, hs)}
@@ -1158,6 +1157,8 @@ document.addEventListener("click", (ev) => {
     else F[k] = F[k].includes(sf.dataset.key) ? F[k].filter((x) => x !== sf.dataset.key) : [...F[k], sf.dataset.key];
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
   }
+  const ak = t.closest("[data-aikind]");
+  if (ak) { state.aikind = ak.dataset.aikind; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   const cd = t.closest("[data-cond]");
   if (cd) { state.cond = cd.dataset.cond; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   const st = t.closest("[data-style]");
