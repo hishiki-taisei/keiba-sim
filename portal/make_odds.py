@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 date = sys.argv[1]
 ix = json.loads((ROOT / "www/data/index.json").read_text())
-day = next(d for d in ix["days"] if d["date"] == date)
+day = next((d for d in ix["days"] if d["date"] == date), None) or {"races": [f for f in ix.get("featured", []) if f["date"] == date]}
 races, going, t = {}, {}, ""
 for r in day["races"]:
     c = ROOT / "cache" / r["race_id"]

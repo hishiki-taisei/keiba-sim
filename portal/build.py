@@ -1022,7 +1022,9 @@ def main():
             h["p_ability"] = num(ab.get(h["name"]), 4)
     ai_win = Path("/mnt/project-files/keiba-sim/arima2026/ai_win.csv")
     if ai_win.exists():  # top-3 rate of the same model as the AI win rate
-        t3 = pd.read_csv(ai_win).set_index("horse_name")["p_top3"]
+        aw = pd.read_csv(ai_win)
+        t3 = aw.set_index("horse_name")["p_top3"]
+        kikka["ai_odds"] = bool("p_offset" in aw and aw["p_offset"].notna().all())  # already corrected with the win odds
         for h in kikka["horses"]:
             h["p_top3"] = num(t3.get(h["name"]), 4)
     if args.pixel_note:

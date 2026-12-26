@@ -106,7 +106,8 @@ async function liveOdds(r) {
   r.pairs = { umaren: o.umaren || {}, wide: o.wide || {} };
   try { r.combo = await getJSON(`data/odds/${r.date}/${r.race_id}.json?t=${Date.now()}`); } catch { r.combo = null; }
   r.odds_time = o.time;
-  r.note = `${r.race_id === state.index.featured[0]?.race_id ? "枠順確定。" : ""}オッズは${o.time.slice(5, 16).replace("-", "/")}時点です（ページを開くたびに最新を読み込みます。発走までに変わります）。${r.going && !r.baba ? `馬場は${esc(r.going_time ?? "")}時点の発表で${esc(r.going)}です。` : ""}`;
+  for (const x of r.stage || []) if (x.label === "オッズ") x.done = true;
+  r.note = `${r.race_id === state.index.featured[0]?.race_id ? "枠順確定。" : ""}オッズは${o.time.slice(5, 16).replace("-", "/")}時点です（発走までに変わります）。${r.going && !r.baba ? `馬場は${esc(r.going_time ?? "")}時点の発表で${esc(r.going)}です。` : ""}`;
 }
 
 // ---------- routing ----------
@@ -295,7 +296,7 @@ function cardView(r) {
       ${fin ? `<td class="c fin ${h.finish === 1 ? "f1" : ""}">${h.finish ?? esc(h.finish_raw ?? "")}</td>` : ""}
     </tr>${open ? `<tr class="detail"><td colspan="${cols}">${detail(h, r)}</td></tr>` : ""}`;
   }).join("");
-  return `<div class="tw"><table class="card">
+  return `<div class="tw"><table class="card${hasOdds ? " hasodds" : ""}">
     <thead><tr><th class="c">${term("印")}</th>${hasNum ? `<th class="c">枠</th>${sortHead("num", "馬番", "c")}` : ""}<th>馬名</th>
       <th class="pc">父 / 母父</th><th class="pc">騎手 / 厩舎</th>${hasBw ? `<th class="pc r">馬体重</th>` : ""}
       ${hasOdds ? sortHead("odds", "単勝", "r") : ""}
@@ -940,7 +941,7 @@ function guideView(r) {
     ${table("馬連（期待値の高い組み合わせ）", umaren, row2, "")}
     ${table("ワイド（期待値の高い組み合わせ）", wide, row2, "馬連とワイドの確率は、AI勝率から「1着の馬を除いた残りで2着を決める」計算で出した近似です（人気馬どうしの組み合わせを少し高めに出す傾向があります）。ワイドのオッズは下限で計算。")}
     ${mine ? `<h4 style="margin:10px 0 4px">このレースで仮想ベットしている買い方</h4><ul class="facts small">${mine}</ul>` : ""}
-    <p class="small sub" style="margin:6px 0 0">${r.ai_note ? "AI勝率はオッズを使わない予想なので、人気とずれる所に期待値の高い買い目が出やすい一方、外れる分も含んでいます。" : r.pipeline ? "このAI勝率はオッズを使っていないので、確率の正確さは単勝オッズに届きません（2024年以降の芝4,743レースで対数損失2.078、確定オッズ1.906。本命の勝率は28.0%、1番人気は33.1%）。" : "AI勝率はオッズに近い精度で、オッズを大きく上回るほどではありません（仮想ベットの期待値買い（勝率×オッズ≧1.2）は20点で回収率57%）。"}期待値が1を超えても、モデルの誤差を考えると勝てる保証はありません。買い方ごとの過去の成績は<a href="#strategy">買い方を比べる</a>にあります。</p>
+    <p class="small sub" style="margin:6px 0 0">${r.ai_odds ? "AI勝率は、単勝オッズを出発点にしてAIがずれを直した値です。" : r.ai_note ? "AI勝率はオッズを使わない予想なので、人気とずれる所に期待値の高い買い目が出やすい一方、外れる分も含んでいます。" : r.pipeline ? "このAI勝率はオッズを使っていないので、確率の正確さは単勝オッズに届きません（2024年以降の芝4,743レースで対数損失2.078、確定オッズ1.906。本命の勝率は28.0%、1番人気は33.1%）。" : "AI勝率はオッズに近い精度で、オッズを大きく上回るほどではありません（仮想ベットの期待値買い（勝率×オッズ≧1.2）は20点で回収率57%）。"}期待値が1を超えても、モデルの誤差を考えると勝てる保証はありません。買い方ごとの過去の成績は<a href="#strategy">買い方を比べる</a>にあります。</p>
   </section>`;
 }
 

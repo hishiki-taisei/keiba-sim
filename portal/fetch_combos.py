@@ -24,7 +24,10 @@ def fetch(rid):
     for t, name in TYPES.items():
         for attempt in range(3):
             try:
-                d = requests.get(ODDS.format(rid, t), headers=HEADERS, timeout=30).json()
+                r = requests.get(ODDS.format(rid, t), headers=HEADERS, timeout=30)
+                if r.status_code == 403:  # refused: stop, do not retry
+                    sys.exit(f"403 from {r.url}")
+                d = r.json()
                 break
             except Exception:
                 time.sleep(2 * (attempt + 1))
@@ -46,7 +49,7 @@ def main():
     date = sys.argv[1]
     www = Path(__file__).parent / "www"
     idx = json.loads((www / "data/index.json").read_text())
-    day = next(x for x in idx["days"] if x["date"] == date)
+    day = next((x for x in idx["days"] if x["date"] == date), None) or {"races": [f for f in idx.get("featured", []) if f["date"] == date]}
     dst = www / "data/odds" / date
     dst.mkdir(parents=True, exist_ok=True)
     for r in day["races"]:

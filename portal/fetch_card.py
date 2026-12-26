@@ -81,14 +81,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("race_id")
     ap.add_argument("--no-baba", action="store_true", help="card and odds only")
+    ap.add_argument("--odds-only", action="store_true", help="only the odds; keep the saved card")
     args = ap.parse_args()
     out = ROOT / "cache" / args.race_id
     out.mkdir(parents=True, exist_ok=True)
 
-    r = requests.get(CARD.format(args.race_id), headers=HEADERS, timeout=30)
-    r.raise_for_status()
-    m = re.search(rb'charset="?([\w-]+)', r.content[:2000])
-    (out / "shutuba.html").write_text(r.content.decode(m[1].decode() if m else "euc-jp", "replace"))
+    if not args.odds_only:
+        r = requests.get(CARD.format(args.race_id), headers=HEADERS, timeout=30)
+        r.raise_for_status()
+        m = re.search(rb'charset="?([\w-]+)', r.content[:2000])
+        (out / "shutuba.html").write_text(r.content.decode(m[1].decode() if m else "euc-jp", "replace"))
 
     odds = {}
     for kind, typ in (("win", 1), ("place", 2)):
@@ -100,7 +102,7 @@ def main():
     (out / "odds.json").write_text(json.dumps(odds, ensure_ascii=False))
 
     src = BABA_OF.get(args.race_id[4:6], BABA)
-    r = None if args.no_baba else requests.get(src, headers=HEADERS, timeout=30)
+    r = None if args.no_baba or args.odds_only else requests.get(src, headers=HEADERS, timeout=30)
     if r is not None and r.ok:
         b = baba(r.content.decode("shift_jis", "replace"), src)
         b["day_before"] = day_going(args.race_id, 1)
