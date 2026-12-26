@@ -7,7 +7,9 @@
 Three groups of 100-yen bets run side by side (STRATEGIES):
 
     オッズ準拠モデル  the market-offset model: win and place on its top pick, win on p x odds >= 1.2
-    独自モデル        the odds-free model (the horse's own record only): win and place on its top pick
+    独自モデル        the odds-free model (the horse's own record only): win and place on its top pick.
+                      From 2026-12-27 the pick comes from the version that also sees how each horse lost
+                      (model/losses.py); the 3x rule below keeps the version without it
     Claudeの買い方    rules chosen on 2018-2023 and checked on 2024- (scripts/strategy_search.py,
                       scripts/rule_search.py): win on horses the odds-free model rates at 3x the market
                       (under 20/1), and dirt favourites backed by several of the facts that held up
@@ -39,7 +41,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from model import evaluate, features  # noqa: E402
+from model import evaluate, features, losses  # noqa: E402
 from model.data import load_runs  # noqa: E402
 from model.gbdt import GBDT  # noqa: E402
 from scraper import __main__ as scraper_cli  # noqa: E402
@@ -72,6 +74,9 @@ STRATEGIES = {  # key: (group, label)
     "claude_dirt_win": ("Claudeの買い方", "ダート1番人気＋好材料3つ以上（単勝）"),
 }
 GAP_RATIO, GAP_MAX_ODDS = 3.0, 20.0
+# The odds-free model with margins and opponents picks winners better on both surfaces, but its turf
+# 3x horses returned less (2021-2026: 85% against 103%), so it is used for the top pick only.
+LOSS_MODEL_FEATURES = features.INDEP_FEATURES + losses.LOSS_FEATURES
 GAP_SURFACE = "芝"  # validated on turf only (experiments/strategies.md); the dirt version tested at ~81%
 # Dirt facts that held up on 2018-2023 and on 2024- for the favourite (experiments/rules.md):
 # strong field last time, wide draw, dropping in distance, ran against the pace, high speed figure.
@@ -137,7 +142,8 @@ def train():
     then the model is refit on all races including that year."""
     MODELS.mkdir(parents=True, exist_ok=True)
     for surface, key in (("芝", "turf"), ("ダ", "dirt")):
-        F = features.build(load_runs(LOCAL_DB, surface=surface), "2018-01")
+        runs = load_runs(LOCAL_DB, surface=surface)
+        F = losses.add(features.build(runs, "2018-01"), runs)
         F = F[F["odds"].notna() & (F["field"] >= 5)]
         last = F["date"] >= F["date"].max() - pd.Timedelta(days=365)
         probe = GBDT(WIN_FEATURES, base=log_market, rounds=800).fit(F[~last], F[last])
@@ -151,25 +157,31 @@ def train():
         model.base = None  # a function; set again on load so the pickle does not depend on where it ran
         with open(MODELS / f"{key}.pkl", "wb") as fh:
             pickle.dump({"model": model, "info": info}, fh)
-        # The odds-free model.
-        probe = GBDT(features.INDEP_FEATURES, rounds=1500).fit(F[~last], F[last])
-        n = max(len(probe.trees), 20)
-        indep = GBDT(features.INDEP_FEATURES, rounds=n).fit(F)
-        info_i = dict(info, surface=surface + "（独自）", trees=n,
-                      valid_logloss=round(evaluate.metrics(v, probe.predict(v))["logloss"], 4))
-        with open(MODELS / f"indep_{key}.pkl", "wb") as fh:
-            pickle.dump({"model": indep, "info": info_i}, fh)
+        # The odds-free models: the 3x rule's, and the top pick's (which also sees how each horse lost).
+        infos = [info]
+        for prefix, label, feats in (("indep", "独自", features.INDEP_FEATURES),
+                                     ("indep_loss", "独自・負け方込み", LOSS_MODEL_FEATURES)):
+            probe = GBDT(feats, rounds=1500).fit(F[~last], F[last])
+            n = max(len(probe.trees), 20)
+            indep = GBDT(feats, rounds=n).fit(F)
+            infos.append(dict(info, surface=f"{surface}（{label}）", trees=n,
+                              valid_logloss=round(evaluate.metrics(v, probe.predict(v))["logloss"], 4)))
+            with open(MODELS / f"{prefix}_{key}.pkl", "wb") as fh:
+                pickle.dump({"model": indep, "info": infos[-1]}, fh)
         if surface == "ダ":  # thresholds for the dirt facts, from the years the rules were chosen on
             tr = F[F["date"].dt.year <= 2022]
             th = {c: [float(tr[c].quantile(q)), op] for c, (q, op) in DIRT_FACTS.items()}
             (MODELS / "dirt_facts.json").write_text(json.dumps(th, indent=1))
         log = OUT / "train_log.csv"
-        pd.DataFrame([info, info_i]).to_csv(log, mode="a", header=not log.exists(), index=False)
-        print("trained", info, info_i, flush=True)
+        pd.DataFrame(infos).to_csv(log, mode="a", header=not log.exists(), index=False)
+        print("trained", *infos, flush=True)
 
 
-def load_model(surface: str, indep: bool = False):
-    path = MODELS / f"{'indep_' if indep else ''}{'turf' if surface == '芝' else 'dirt'}.pkl"
+def load_model(surface: str, indep: bool = False, loss: bool = False):
+    """The market-offset model, or an odds-free one: ``indep`` (3x rule) or ``loss`` (top pick)."""
+    indep = indep or loss
+    prefix = "indep_loss_" if loss else "indep_" if indep else ""
+    path = MODELS / f"{prefix}{'turf' if surface == '芝' else 'dirt'}.pkl"
     if not path.exists():
         return None, None
     with open(path, "rb") as fh:
@@ -314,8 +326,9 @@ def netkeiba_win_odds(race_id: str, f: Fetcher) -> tuple[dict, str]:
     return odds, d.get("status", "")
 
 
-def entry_rows(df: pd.DataFrame, races: list[dict]) -> pd.DataFrame:
-    """Features for the runners of several upcoming races on one surface (one feature build)."""
+def entry_rows(df: pd.DataFrame, races: list[dict], loss: bool = False) -> pd.DataFrame:
+    """Features for the runners of several upcoming races on one surface (one feature build).
+    ``loss`` adds how each horse lost its earlier races, for the top-pick model."""
     date = pd.Timestamp(races[0]["date"])
     parts = []
     for race in races:
@@ -336,6 +349,8 @@ def entry_rows(df: pd.DataFrame, races: list[dict]) -> pd.DataFrame:
     all_ = pd.concat([df[df["date"] < date], rows[keep]], ignore_index=True)
     out = features.build(all_, start=date.strftime("%Y-%m"), asof=date)
     out = out[out["race_id"].isin([r["race_id"] for r in races])].copy()
+    if loss:
+        out = losses.add(out, all_)
     # build() reorders rows; put the odds back by race and number.
     odds = {(r["race_id"], h["number"]): h["odds"] for r in races for h in r["horses"]}
     out["odds"] = [odds.get((rid, n)) for rid, n in zip(out["race_id"], out["number"])]
@@ -402,10 +417,11 @@ def bet(day: dt.date):
             continue
         model, info = load_model(surface) if surface != "障" else (None, None)
         indep = load_model(surface, indep=True)[0] if surface != "障" else None
+        picker = load_model(surface, loss=True)[0] if surface != "障" else None
         if model is not None:
             if surface not in df_cache:
                 df_cache[surface] = load_runs(LOCAL_DB, surface=surface)
-            rows = entry_rows(df_cache[surface], group)
+            rows = entry_rows(df_cache[surface], group, loss=picker is not None)
         else:  # jump races (no model yet): the market's own probabilities
             rows = pd.DataFrame([dict(h, race_id=r["race_id"]) for r in group for h in r["horses"]])
         rows = rows[rows["odds"].notna()].copy()
@@ -414,6 +430,9 @@ def bet(day: dt.date):
         rows["p_market"] = evaluate.market_probs(rows)
         rows["p_model"] = model.predict(rows) if model is not None else rows["p_market"]
         rows["p_indep"] = indep.predict(rows) if indep is not None else np.nan
+        # Until the first training with it, the top pick stays with the 3x rule's model.
+        rows["p_indep_loss"] = picker.predict(rows) if picker is not None else np.nan
+        pick_col = "p_indep_loss" if picker is not None else "p_indep"
         rows["pop_rank"] = rows.groupby("race_id")["odds"].rank(method="first")
         rows["facts"] = dirt_facts(rows) if surface == "ダ" else 0
         name = "offset_pace2" if model is not None else "market"
@@ -425,6 +444,7 @@ def bet(day: dt.date):
                 preds.append({"race_id": race["race_id"], "number": int(h["number"]), "horse_name": h["horse_name"],
                               "odds_at_bet": h["odds"], "p_market": round(h["p_market"], 5),
                               "p_model": round(h["p_model"], 5), "p_indep": round(float(h["p_indep"]), 5),
+                              "p_indep_loss": round(float(h["p_indep_loss"]), 5),
                               "pop_rank": int(h["pop_rank"]), "facts": int(h["facts"]), "model": name})
             post = race.get("post_time")
             if post:
@@ -437,7 +457,7 @@ def bet(day: dt.date):
             picks += [("value_win", "単勝", h) for _, h in d.iterrows()
                       if h["p_model"] * h["odds"] >= EV_MIN and h["odds"] < EV_MAX_ODDS and name != "market"]
             if indep is not None:
-                itop = d.loc[d["p_indep"].idxmax()]
+                itop = d.loc[d[pick_col].idxmax()]
                 picks += [("indep_win", "単勝", itop), ("indep_place", "複勝", itop)]
                 picks += [("claude_gap_win", "単勝", h) for _, h in d.iterrows()
                           if surface == GAP_SURFACE and h["p_indep"] >= GAP_RATIO * h["p_market"]
@@ -448,7 +468,7 @@ def bet(day: dt.date):
                 if surface == "ダ" and fav["facts"] >= 3:
                     picks.append(("claude_dirt_win", "単勝", fav))
             for strat, kind, h in picks:
-                pm = h["p_indep"] if strat.startswith(("indep", "claude_gap")) else h["p_model"]
+                pm = h[pick_col] if strat.startswith("indep") else h["p_indep"] if strat == "claude_gap_win" else h["p_model"]
                 new.append({"date": day.isoformat(), "race_id": race["race_id"],
                             "venue": parse.VENUES[race["race_id"][4:6]], "race_no": int(race["race_id"][-2:]),
                             "post_time": post, "race_name": race["title"].replace(" 出馬表", ""),
@@ -457,7 +477,8 @@ def bet(day: dt.date):
                             "stake": STAKE, "p_model": round(float(pm), 4), "p_market": round(float(h["p_market"]), 4),
                             "odds_at_bet": h["odds"],
                             "odds_source": race["odds_source"], "placed_at": stamp.isoformat(timespec="seconds"),
-                            "model": name, "settled": False, "finish": None, "final_odds": None, "payout": None})
+                            "model": pick_col[2:] if strat.startswith("indep") else name,
+                            "settled": False, "finish": None, "final_odds": None, "payout": None})
     if preds:
         pdir = OUT / "predictions"
         pdir.mkdir(parents=True, exist_ok=True)
@@ -779,6 +800,15 @@ def model_feedback(settled_dates: list[str]) -> list[str]:
     for label, col in cols + [("賭けた時点のオッズ", "p_market"), ("確定オッズ", "p_final")]:
         top = m.loc[m.groupby("race_id")[col].idxmax()]
         lines.append(f"| {label} | {ll(col).mean():.4f} | {(top['finish'] == 1).mean():.1%} |")
+    if "p_indep_loss" in m:  # only the races since the top pick moved to it, against the old one there
+        n = m[m.groupby("race_id")["p_indep_loss"].transform(lambda s: s.notna().all())]
+        if not n.empty:
+            nw = n[n["finish"] == 1]
+            lines += ["", f"負け方も見る独自モデル（本命に使用）と、3倍評価用の独自モデルの比較（{nw['race_id'].nunique()} レース）：", "",
+                      "| 予想 | 対数損失（低いほど良い） | 本命の勝率 |", "|---|---|---|"]
+            for label, col in (("負け方も見る独自モデル", "p_indep_loss"), ("3倍評価用の独自モデル", "p_indep")):
+                top = n.loc[n.groupby("race_id")[col].idxmax()]
+                lines.append(f"| {label} | {-np.log(np.clip(nw[col], 1e-6, 1)).mean():.4f} | {(top['finish'] == 1).mean():.1%} |")
     se = d.std() / np.sqrt(len(d)) if len(d) > 1 else float("nan")
     lines += ["", f"オッズ準拠モデル − 賭けた時点のオッズ：{d.mean():+.4f}（±{se:.4f}）。"
               + ("マイナスならモデルがオッズより当たっています。" if len(d) >= 30 else "まだレース数が少なく、差は偶然の範囲です。")]
@@ -807,7 +837,8 @@ def report():
              "", "3つのグループを並べて賭けています。",
              f"- **オッズ準拠モデル**：オッズを出発点に補正するモデル。本命の単勝・複勝を全レース、勝率×オッズが{EV_MIN}以上の馬の単勝。"
              "障害レースはモデルがないので1番人気を本命にしています。",
-             "- **独自モデル**：オッズも過去の人気も使わず、馬の走りの記録（スピード指数、近走、ペース、コース・距離の得意、昇級降級、騎手の格上げ、前走の相手の強さなど）だけで勝率を出すモデル。本命の単勝・複勝を芝・ダートの全レース。",
+             "- **独自モデル**：オッズも過去の人気も使わず、馬の走りの記録（スピード指数、近走、ペース、コース・距離の得意、昇級降級、騎手の格上げ、前走の相手の強さなど）だけで勝率を出すモデル。本命の単勝・複勝を芝・ダートの全レース。"
+             "2026/12/27からの本命は、着差や負けた相手の強さも見る新しいモデルで選んでいます（3倍評価は従来のモデルのまま）。",
              f"- **Claudeの買い方**：過去データ（2018〜2023年で選び、2024年以降で確認）から決めたルール。芝のレースで、独自モデルの勝率が市場の{GAP_RATIO:.0f}倍以上で{GAP_MAX_ODDS:.0f}倍未満の馬の単勝（11/22からダートは対象外）。"
              "ダートの1番人気のうち、好材料（前走の相手が強い・外枠・距離短縮・前走でペースが不利・スピード指数上位）が2つ以上なら複勝、3つ以上なら単勝も。"
              "検証は[experiments/strategies.md](https://github.com/hishiki-taisei/keiba-sim/blob/main/experiments/strategies.md)と[rules.md](https://github.com/hishiki-taisei/keiba-sim/blob/main/experiments/rules.md)。", ""]
@@ -834,7 +865,7 @@ def report():
             write_daily(d, b[b["date"] == d])
     trained = OUT / "train_log.csv"
     if trained.exists():
-        t = pd.read_csv(trained).tail(4)
+        t = pd.read_csv(trained).drop_duplicates("surface", keep="last")
         lines += ["", "## いまのモデル", "", "毎晩、その日までの結果を足して学び直しています。", "",
                   "| 芝ダ | 学習した日時 | データの最終日 | 木の数 | 直近1年 対数損失 | 同 オッズ |", "|---|---|---|---|---|---|"]
         for _, r in t.iterrows():
