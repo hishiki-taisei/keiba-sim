@@ -376,3 +376,7 @@ tr.hit td { background: color-mix(in srgb, var(--accent) 14%, transparent); font
   table.card.hasodds .pbar { min-width: 0; }
   table.card.hasodds th, table.card.hasodds td { padding-left: 5px; padding-right: 5px; }
 }
+@media (max-width: 420px) {
+  .aitab th, .aitab td { padding-left: 3px; padding-right: 3px; }
+  .aitab .hn { max-width: 104px; }
+}

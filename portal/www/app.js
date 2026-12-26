@@ -448,7 +448,7 @@ function lookView(r) {
   const shaky = scored.filter((x) => x.h.pop && x.h.pop <= 3 && x.minus.length >= 2);
   const item = (c) => `<div><span class="${markCls(c.s)}">${MARKTXT[c.s]}</span>${esc(c.k)}「${esc(c.v)}」 3着内率${pct(c.top3, 0)}（平均${pct(c.base, 0)}）</div>`;
   const row = (x) => `<tr><td class="nw">${x.h.number ? `<span class="waku w${x.h.frame}">${x.h.number}</span> ` : ""}<b>${esc(x.h.name)}</b> ${mk(x.h)}
-      ${x.h.pop ? `<div class="hs">${x.h.pop}番人気</div>` : ""}${x.h.finish ? `<div class="hs">結果 ${x.h.finish}着</div>` : ""}</td>
+      ${x.h.pop ? `<div class="hs">${x.h.pop}人気</div>` : ""}${x.h.finish ? `<div class="hs">結果 ${x.h.finish}着</div>` : ""}</td>
     <td class="small">${x.plus.map(item).join("")}${x.minus.map(item).join("")}</td></tr>`;
   const facts = trendFacts(r);
   return `${babaBlock(r)}<section class="blk"><h3>脚質ごとの顔ぶれ</h3>
@@ -536,7 +536,7 @@ function aiView(r) {
     return `<tr><td class="c ${i === 0 ? "ai1" : ""}">${i < 5 ? AIMARK[i] : ""}</td>
     ${hasNum ? `<td class="wk w${h.frame || 0}">${h.number ?? ""}</td>` : ""}
     <td><div class="hn">${esc(h.name)}</div><div class="hs">${esc(h.jockey ?? "")}</div></td>
-    ${hasOdds ? `<td class="r nw">${h.odds ?? "–"}<div class="hs">${h.pop ?? "-"}番人気</div></td>` : ""}
+    ${hasOdds ? `<td class="r nw">${h.odds ?? "–"}<div class="hs">${h.pop ?? "-"}人気</div></td>` : ""}
     <td class="r nw"><div class="pbar"><span class="tr wide"><i style="width:${(h.p_ai / max) * 100}%"></i></span><b>${pct(h.p_ai)}</b></div>
       ${h.p_market != null ? `<div class="pbar mk"><span class="tr wide"><i style="width:${(h.p_market / max) * 100}%"></i></span><span class="hs">人気 ${pct(h.p_market)}</span></div>` : ""}</td>
     ${hasSim && simSame ? `<td class="r nw">${h.sim?.win_soft != null ? `${pct(h.sim.win_soft)}<div class="hs">重 ${pct(h.sim.win_heavy)}</div>` : "–"}</td>` : ""}
